@@ -1,6 +1,10 @@
 // Fully synthesized audio: paper rips, ribbon snaps, festive bells and a
 // gentle music-box waltz. No audio files are loaded.
 
+// Exact 20ms valid 8-bit 8kHz mono PCM silent WAV for unlocking iOS / WKWebView playback audio route.
+const SILENT_WAV_URI =
+  'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+
 const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 // 8-bar 6/8 music-box loop (each bar = 1.8s, eighth = 0.3s)
@@ -42,39 +46,132 @@ export class GameAudio {
     this.tear = null;
     this.ribbonPull = null;
     this.lidSlide = null;
+    this._htmlAudio = null;
+    this._htmlUnlocked = false;
   }
 
   get supported() {
     return typeof window !== 'undefined' && !!(window.AudioContext || window.webkitAudioContext);
   }
 
-  /** Must be called from a user gesture. */
+  _configureAudioSession() {
+    // iOS 17+ Safari / WebKit: switch from default 'ambient' (muted by ringer switch)
+    // to 'playback' so game sound works even when the phone's side silent switch is on.
+    if (typeof navigator !== 'undefined' && navigator.audioSession) {
+      try {
+        if (navigator.audioSession.type !== 'playback') {
+          navigator.audioSession.type = 'playback';
+        }
+      } catch (_e) {
+        /* unsupported value or browser */
+      }
+    }
+  }
+
+  _unlockHtmlAudio() {
+    // Fallback for older iOS / WeChat WKWebView without navigator.audioSession:
+    // playing a tiny silent WAV inside a touch/click gesture switches the iOS hardware
+    // audio route out of ringer-muted 'ambient' mode into 'playback'.
+    if (typeof Audio === 'undefined' || typeof navigator === 'undefined') return;
+    const isTouch =
+      typeof window !== 'undefined' &&
+      ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    if (!isTouch) return;
+    const hasAudioSession = 'audioSession' in navigator;
+    if (this._htmlUnlocked && hasAudioSession) return;
+    const isAppleMobile =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    try {
+      if (!this._htmlAudio) {
+        const a = new Audio(SILENT_WAV_URI);
+        a.setAttribute('playsinline', '');
+        a.setAttribute('webkit-playsinline', '');
+        a.playsInline = true;
+        a.preload = 'auto';
+        // On iOS < 17 or WKWebView without navigator.audioSession, keeping the silent track
+        // alive while unmuted prevents AVAudioSession from reverting to ringer-muted ambient mode.
+        a.loop = !hasAudioSession && isAppleMobile;
+        this._htmlAudio = a;
+      }
+      if (!this.muted && this._htmlAudio.paused) {
+        const p = this._htmlAudio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            this._htmlUnlocked = true;
+          }).catch(() => {});
+        } else {
+          this._htmlUnlocked = true;
+        }
+      }
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+
+  _primeWebAudio(ctx) {
+    // Synchronous 1-sample silent buffer playback inside the user gesture unlocks iOS WebKit.
+    try {
+      const buf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+
+  /** Must be called from a user gesture (safe & fast to call repeatedly until running). */
   unlock() {
-    if (this.started || !this.supported) return;
+    if (!this.supported) return;
+    this._configureAudioSession();
+
+    if (this.started && this.ctx) {
+      if (this.ctx.state === 'running') return;
+      this._unlockHtmlAudio();
+      this._primeWebAudio(this.ctx);
+      this.ctx
+        .resume()
+        .then(() => {
+          if (this.ctx && this.ctx.state === 'running') {
+            this.nextBarTime = Math.max(this.nextBarTime, this.ctx.currentTime + 0.08);
+            this._scheduleMusic();
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+
     const Ctor = window.AudioContext || window.webkitAudioContext;
     try {
-      const ctx = new Ctor({ latencyHint: 'interactive' });
+      let ctx;
+      try {
+        ctx = new Ctor({ latencyHint: 'interactive' });
+      } catch (_e) {
+        ctx = new Ctor();
+      }
       this.ctx = ctx;
 
       const master = ctx.createGain();
-      master.gain.value = this.muted ? 0 : 0.86;
+      master.gain.value = this.muted ? 0 : 0.94;
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -16;
-      comp.knee.value = 22;
-      comp.ratio.value = 3.2;
+      comp.threshold.value = -14;
+      comp.knee.value = 20;
+      comp.ratio.value = 3.0;
       comp.attack.value = 0.005;
-      comp.release.value = 0.22;
+      comp.release.value = 0.2;
       master.connect(comp);
       comp.connect(ctx.destination);
       this.master = master;
 
       const musicGain = ctx.createGain();
-      musicGain.gain.value = 0.9;
+      musicGain.gain.value = 1.0;
       musicGain.connect(master);
       this.musicGain = musicGain;
 
       const sfxGain = ctx.createGain();
-      sfxGain.gain.value = 1.0;
+      sfxGain.gain.value = 1.08;
       sfxGain.connect(master);
       this.sfxGain = sfxGain;
 
@@ -85,11 +182,32 @@ export class GameAudio {
       this.noiseBuffer = buf;
 
       this.started = true;
-      this.nextBarTime = ctx.currentTime + 0.25;
+      this.nextBarTime = ctx.currentTime + 0.18;
       this.barIndex = 0;
       this._timer = setInterval(() => this._scheduleMusic(), 110);
-      this._scheduleMusic();
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+      ctx.addEventListener?.('statechange', () => {
+        if (this.ctx && this.ctx.state === 'running') {
+          this.nextBarTime = Math.max(this.nextBarTime, this.ctx.currentTime + 0.08);
+          this._scheduleMusic();
+        }
+      });
+
+      this._unlockHtmlAudio();
+      this._primeWebAudio(ctx);
+      if (ctx.state !== 'running') {
+        ctx
+          .resume()
+          .then(() => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this.nextBarTime = Math.max(this.nextBarTime, this.ctx.currentTime + 0.08);
+              this._scheduleMusic();
+            }
+          })
+          .catch(() => {});
+      } else {
+        this._scheduleMusic();
+      }
     } catch (err) {
       console.warn('[audio] WebAudio unavailable', err);
     }
@@ -97,25 +215,48 @@ export class GameAudio {
 
   setMuted(muted) {
     this.muted = !!muted;
+    if (!this.muted) {
+      this.unlock();
+    } else if (this._htmlAudio && !this._htmlAudio.paused) {
+      try {
+        this._htmlAudio.pause();
+      } catch (_e) {
+        /* ignore */
+      }
+    }
     if (this.master && this.ctx) {
       const t = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(t);
-      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.86, t, 0.035);
+      this.master.gain.setTargetAtTime(this.muted ? 0 : 0.94, t, 0.035);
     }
   }
 
   setPaused(paused) {
+    if (paused && this._htmlAudio && !this._htmlAudio.paused) {
+      try {
+        this._htmlAudio.pause();
+      } catch (_e) {
+        /* ignore */
+      }
+    }
     if (!this.ctx) return;
     if (paused) {
       this.stopAllLoops();
       if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
-    } else if (this.ctx.state === 'suspended') {
-      this.ctx
-        .resume()
-        .then(() => {
-          if (this.ctx) this.nextBarTime = Math.max(this.nextBarTime, this.ctx.currentTime + 0.15);
-        })
-        .catch(() => {});
+    } else {
+      this._configureAudioSession();
+      if (!this.muted) this._unlockHtmlAudio();
+      if (this.ctx.state !== 'running') {
+        this.ctx
+          .resume()
+          .then(() => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this.nextBarTime = Math.max(this.nextBarTime, this.ctx.currentTime + 0.12);
+              this._scheduleMusic();
+            }
+          })
+          .catch(() => {});
+      }
     }
   }
 
@@ -216,8 +357,8 @@ export class GameAudio {
 
   uiClick() {
     if (!this.ctx) return;
-    this._tone({ freq: 740, freqEnd: 560, duration: 0.08, gain: 0.05, type: 'sine' });
-    this._noiseBurst({ duration: 0.04, type: 'highpass', f0: 3000, gain: 0.03 });
+    this._tone({ freq: 740, freqEnd: 560, duration: 0.08, gain: 0.08, type: 'sine' });
+    this._noiseBurst({ duration: 0.04, type: 'highpass', f0: 3000, gain: 0.045 });
   }
 
   pluckBow() {
@@ -265,7 +406,7 @@ export class GameAudio {
     const e = Math.min(1, Math.max(0, energy));
     const p = Math.min(1, Math.max(0, progress));
     this.ribbonPull.bp.frequency.setTargetAtTime(2100 + p * 1850 + e * 650, t, 0.04);
-    this.ribbonPull.gain.gain.setTargetAtTime(0.05 + e * 0.1, t, 0.04);
+    this.ribbonPull.gain.gain.setTargetAtTime(0.08 + e * 0.12, t, 0.04);
   }
 
   stopRibbonPull() {
@@ -327,7 +468,7 @@ export class GameAudio {
     const e = Math.min(1, Math.max(0, energy));
     const p = Math.min(1, Math.max(0, progress));
     this.lidSlide.bp.frequency.setTargetAtTime(480 + p * 680 + e * 320, t, 0.045);
-    this.lidSlide.gain.gain.setTargetAtTime(0.055 + e * 0.12, t, 0.045);
+    this.lidSlide.gain.gain.setTargetAtTime(0.085 + e * 0.14, t, 0.045);
   }
 
   stopLidSlide() {
@@ -537,12 +678,12 @@ export class GameAudio {
       osc.frequency.value = midiToFreq(m);
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 520;
+      lp.frequency.value = 680;
       lp.Q.value = 0.4;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.03, t + 0.65);
-      g.gain.setValueAtTime(0.03, t + 1.25);
+      g.gain.linearRampToValueAtTime(0.042, t + 0.65);
+      g.gain.setValueAtTime(0.042, t + 1.25);
       g.gain.linearRampToValueAtTime(0.0001, t + 2.25);
       osc.connect(lp);
       lp.connect(g);
@@ -569,10 +710,10 @@ export class GameAudio {
       src.loop = true;
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 6200;
+      hp.frequency.value = 5600;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, nt);
-      g.gain.linearRampToValueAtTime(0.016, nt + 0.004);
+      g.gain.linearRampToValueAtTime(0.024, nt + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, nt + 0.14);
       src.connect(hp);
       hp.connect(g);
@@ -589,15 +730,15 @@ export class GameAudio {
     out.connect(this.musicGain);
     const partials = [
       [1, 1, 1.5],
-      [2.0, 0.22, 0.8],
-      [4.01, 0.07, 0.28],
+      [2.0, 0.28, 0.85],
+      [4.01, 0.09, 0.3],
     ];
     for (const [ratio, amp, decay] of partials) {
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.value = freq * ratio;
       const g = ctx.createGain();
-      const peak = 0.058 * vel * amp * gainScale;
+      const peak = 0.095 * vel * amp * gainScale;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(peak, t + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, t + decay);

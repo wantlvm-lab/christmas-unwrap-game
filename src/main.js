@@ -78,6 +78,14 @@ function pointerPos(e) {
 let activePointer = null;
 
 function wireInput() {
+  // Global mobile/desktop audio unlock on every gesture type iOS/Android WebKit honors
+  // (touchstart/touchend/click are strictly required by iOS Safari & WeChat WKWebView).
+  const gestureUnlock = () => audio.unlock();
+  for (const ev of ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown']) {
+    window.addEventListener(ev, gestureUnlock, { capture: true, passive: true });
+  }
+  document.addEventListener('WeixinJSBridgeReady', gestureUnlock, false);
+
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
