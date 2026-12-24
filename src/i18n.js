@@ -78,7 +78,7 @@ const EN = {
   colEyebrow: 'Showcase',
   colTitle: 'My Collection',
   colSub:
-    'Unlocked <strong id="collection-owned">0</strong> / <span id="collection-total">55</span> · <strong id="collection-draws">0</strong> opened in total',
+    'Unlocked <strong id="collection-owned">0</strong> / <span id="collection-total">57</span> · <strong id="collection-draws">0</strong> opened in total',
   colCloseAria: 'Close collection',
   colCloseTitle: 'Close (Esc)',
   detailBackAria: 'Back to collection',

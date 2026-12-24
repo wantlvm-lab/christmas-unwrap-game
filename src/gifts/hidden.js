@@ -1,4 +1,5 @@
-// HIDDEN 隐藏款 — Starship catch, 10 BTC cold wallet, 24K golden poop.
+// HIDDEN 隐藏款 — Starship catch, 10 BTC cold wallet, 24K golden poop,
+// plus two upcoming-model app-icon easter eggs: Grok 4.8 and Neon 2.
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
@@ -15,12 +16,14 @@ import {
   noiseTex,
   phys,
   rbox,
+  seeded,
   sph,
   std,
   sweep,
   tex,
   torus,
 } from './materials.js';
+import { t, sansFont } from '../i18n.js';
 
 /* -------------------------------------------------- SpaceX 星舰飞船（Block 3 飞船本体，现成模型） */
 
@@ -527,6 +530,683 @@ export function buildGoldenPoop() {
           size: 0.13,
           gravity: -0.35,
           drag: 0.35,
+        });
+      }
+    }
+  };
+  return group;
+}
+
+/* -------------------------------------------------- 图标彩蛋：共享的小工具 */
+
+// App-icon tile: an extruded rounded square. The ExtrudeGeometry caps sit at
+// z = ±(depth / 2 + bevel) and are the shape contour inflated by `bevel`, so the
+// outer silhouette is ICON_W + 2 * ICON_B wide and the printed art plane lines up
+// with the cap just above z = ICON_ART_Z.
+const ICON_W = 0.532;
+const ICON_D = 0.05;
+const ICON_B = 0.014;
+const ICON_R = 0.128;
+const ICON_ART = ICON_W * 0.992;
+const ICON_ART_Z = ICON_D / 2 + ICON_B + 0.0012;
+const ICON_CLIP_R = 246; // canvas corner radius matching ICON_R on a 1024 texture
+
+function roundedRectShape(w, h, r) {
+  const x = -w / 2;
+  const y = -h / 2;
+  const s = new THREE.Shape();
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x + w, y + h - r);
+  s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+  s.lineTo(x + r, y + h);
+  s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(x, y + r);
+  s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
+  return s;
+}
+
+function extrudeShape(shape, depth, bevel, bevelSegments = 3, curveSegments = 16) {
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments,
+    curveSegments,
+  });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
+
+function clipIcon(ctx, w, h) {
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, ICON_CLIP_R);
+  ctx.clip();
+}
+
+function iconRoundRect(ctx, x, y, w, h, r, fill, stroke, lw = 1) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+  }
+}
+
+/** Letter-spaced text (ctx.textAlign should be 'left', baseline 'middle'). */
+function spacedText(ctx, text, x, y, gap = 4, align = 'center') {
+  const chars = [...text];
+  const widths = chars.map((c) => ctx.measureText(c).width);
+  const total = widths.reduce((a, b) => a + b, 0) + gap * (chars.length - 1);
+  let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  const prev = ctx.textAlign;
+  ctx.textAlign = 'left';
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], cx, y);
+    cx += widths[i] + gap;
+  }
+  ctx.textAlign = prev;
+}
+
+/** 4-point Gemini-style sparkle silhouette. */
+function sparkShape(R, pinch = 0.16) {
+  const c = R * pinch;
+  const s = new THREE.Shape();
+  s.moveTo(0, R);
+  s.quadraticCurveTo(c, c, R, 0);
+  s.quadraticCurveTo(c, -c, 0, -R);
+  s.quadraticCurveTo(-c, -c, -R, 0);
+  s.quadraticCurveTo(-c, c, 0, R);
+  return s;
+}
+
+/** Extruded sparkle with a bottom→top neon gradient baked into vertex colours. */
+function gradientStar(R, depth, bevel, cBot, cMid, cTop) {
+  const geo = extrudeShape(sparkShape(R), depth, bevel, 3, 20);
+  const pos = geo.attributes.position;
+  const cols = new Float32Array(pos.count * 3);
+  const a = new THREE.Color(cBot);
+  const b = new THREE.Color(cMid);
+  const c = new THREE.Color(cTop);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const k = Math.min(1, Math.max(0, (pos.getY(i) + R) / (2 * R)));
+    if (k < 0.5) tmp.copy(a).lerp(b, k * 2);
+    else tmp.copy(b).lerp(c, (k - 0.5) * 2);
+    cols[i * 3] = tmp.r;
+    cols[i * 3 + 1] = tmp.g;
+    cols[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return geo;
+}
+
+/* -------------------------------------------------- Grok 4.8 预告图标 */
+
+export function buildGrok48() {
+  const group = new THREE.Group();
+  const icon = new THREE.Group();
+  group.add(icon);
+
+  // --- tile body
+  const bodyMat = phys({
+    color: 0x12141b,
+    metalness: 0.82,
+    roughness: 0.24,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.1,
+    envMapIntensity: 1.3,
+  });
+  icon.add(mk(extrudeShape(roundedRectShape(ICON_W, ICON_W, ICON_R), ICON_D, ICON_B, 4, 18), bodyMat, {}));
+
+  // --- front face: starfield, xAI, GROK wordmark
+  const frontTex = tex(1024, 1024, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    clipIcon(ctx, w, h);
+    const g = ctx.createRadialGradient(512, 444, 30, 512, 440, 820);
+    g.addColorStop(0, '#1d2233');
+    g.addColorStop(0.55, '#0b0c12');
+    g.addColorStop(1, '#040406');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // starfield
+    const rnd = seeded(19);
+    for (let i = 0; i < 210; i++) {
+      const x = rnd() * w;
+      const y = rnd() * h;
+      const r = 0.7 + rnd() * 2.4;
+      ctx.fillStyle = rnd() > 0.72 ? `rgba(190,210,255,${0.25 + rnd() * 0.65})` : `rgba(255,255,255,${0.25 + rnd() * 0.7})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+    }
+    // cool glow under the floating chrome emblem
+    const rg = ctx.createRadialGradient(512, 444, 20, 512, 444, 310);
+    rg.addColorStop(0, 'rgba(138,160,255,0.30)');
+    rg.addColorStop(1, 'rgba(138,160,255,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, w, h);
+    const lg = ctx.createLinearGradient(0, 600, 0, 700);
+    lg.addColorStop(0, 'rgba(120,140,255,0)');
+    lg.addColorStop(0.5, 'rgba(120,140,255,0.14)');
+    lg.addColorStop(1, 'rgba(120,140,255,0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(0, 600, w, 100);
+    // top-left lab mark
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#aab1bd';
+    ctx.font = 'bold 46px Arial, sans-serif';
+    spacedText(ctx, 'xAI', 86, 98, 10, 'left');
+    // GROK wordmark
+    ctx.textAlign = 'center';
+    const wg = ctx.createLinearGradient(0, 700, 0, 850);
+    wg.addColorStop(0, '#ffffff');
+    wg.addColorStop(1, '#aeb8cc');
+    ctx.fillStyle = wg;
+    ctx.shadowColor = 'rgba(160,185,255,0.55)';
+    ctx.shadowBlur = 30;
+    ctx.font = '900 168px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('GROK', 512, 772);
+    ctx.shadowBlur = 0;
+    // footer caption
+    ctx.fillStyle = 'rgba(186,196,216,0.84)';
+    ctx.font = `bold 38px ${sansFont}`;
+    spacedText(ctx, t('1.7 万亿参数 · RL 中', '1.7T PARAMS · RL'), 512, 918, 6, 'center');
+    ctx.restore();
+  });
+  const frontMat = phys({
+    map: frontTex,
+    roughness: 0.3,
+    metalness: 0.15,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 0.95,
+    emissive: 0xffffff,
+    emissiveMap: frontTex,
+    emissiveIntensity: 0.48,
+    transparent: true,
+    alphaTest: 0.02,
+  });
+  icon.add(mk(new THREE.PlaneGeometry(ICON_ART, ICON_ART), frontMat, { z: ICON_ART_Z, cast: false }));
+
+  // --- back face: engraved ring mark + serial line (seen while the 3D preview spins)
+  const backTex = tex(1024, 1024, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    clipIcon(ctx, w, h);
+    const g = ctx.createRadialGradient(512, 440, 40, 512, 512, 780);
+    g.addColorStop(0, '#1a1d28');
+    g.addColorStop(1, '#07080b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // fine engraved horizontal lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+    ctx.lineWidth = 2;
+    for (let y = 8; y < h; y += 8) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    // Grok ring + slash mark
+    ctx.strokeStyle = '#f4f5f8';
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.arc(512, 430, 146, 0, TAU);
+    ctx.stroke();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0a0b0f';
+    ctx.lineWidth = 76;
+    ctx.beginPath();
+    ctx.moveTo(406, 536);
+    ctx.lineTo(618, 324);
+    ctx.stroke();
+    ctx.strokeStyle = '#f4f5f8';
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.moveTo(406, 536);
+    ctx.lineTo(618, 324);
+    ctx.stroke();
+    // lettering
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e8ecf5';
+    ctx.font = 'bold 40px Arial, sans-serif';
+    spacedText(ctx, 'GROK 4.8 · TEASER ICON', 512, 714, 6, 'center');
+    ctx.fillStyle = 'rgba(170,178,189,0.75)';
+    ctx.font = `bold 30px ${sansFont}`;
+    ctx.fillText(t('No. 2026 / 057 · 圣诞拆礼夜', 'No. 2026 / 057 · Unwrap the Magic'), 512, 786);
+    ctx.restore();
+  });
+  const backMat = std({ map: backTex, roughness: 0.4, metalness: 0.35, envMapIntensity: 0.9, transparent: true, alphaTest: 0.02 });
+  icon.add(mk(new THREE.PlaneGeometry(ICON_ART, ICON_ART), backMat, { z: -ICON_ART_Z, ry: Math.PI, cast: false }));
+
+  // --- floating chrome Grok mark (ring with slashed cut)
+  const chrome = std({ color: 0xf2f4f8, metalness: 1, roughness: 0.11, envMapIntensity: 2.2, emissive: 0x7a8496, emissiveIntensity: 0.35 });
+  const mark = new THREE.Group();
+  mark.add(mk(torus(0.072, 0.0135, 14, 60), chrome, {}));
+  mark.add(mk(rbox(0.192, 0.021, 0.022, 0.009, 2), chrome, { rz: 0.78, z: 0.007 }));
+  mark.position.set(0, 0.035, 0.1);
+  icon.add(mark);
+
+  const markGlow = glowSprite('#8ea6ff', 0.64, 0.34);
+  markGlow.position.set(0, 0.035, 0.054);
+  icon.add(markGlow);
+
+  // --- floating chrome "4.8" update badge over the top-right corner
+  const badge = new THREE.Group();
+  const BW = 0.226;
+  const BH = 0.096;
+  const BB = 0.007;
+  const badgeMat = phys({ color: 0xf4f6fb, metalness: 0.88, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.6 });
+  badge.add(mk(extrudeShape(roundedRectShape(BW, BH, 0.03), 0.016, BB, 3, 12), badgeMat, {}));
+  const badgeTex = tex(512, 216, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, 68);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.55, '#e7ecf6');
+    g.addColorStop(1, '#b8c3d8');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0b0d13';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 132px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('4.8', w / 2, h / 2 + 6);
+    ctx.restore();
+  });
+  const badgeFaceMat = std({
+    map: badgeTex,
+    roughness: 0.25,
+    metalness: 0.2,
+    envMapIntensity: 1.0,
+    emissive: 0xffffff,
+    emissiveMap: badgeTex,
+    emissiveIntensity: 0.3,
+    transparent: true,
+    alphaTest: 0.02,
+  });
+  badge.add(mk(new THREE.PlaneGeometry(BW * 0.992, BH * 0.992), badgeFaceMat, { z: 0.016 / 2 + BB + 0.0012, cast: false }));
+  badge.position.set(0.165, 0.175, 0.09);
+  badge.rotation.z = -0.07;
+  icon.add(badge);
+
+  // twinkling stars over the background
+  const twinkles = [];
+  for (const [x, y, size, col] of [[-0.2, 0.2, 0.07, '#dbe6ff'], [0.02, 0.235, 0.055, '#ffffff'], [-0.21, -0.02, 0.055, '#dbe6ff'], [0.18, -0.06, 0.045, '#ffffff']]) {
+    const s = glowSprite(col, size, 0.7);
+    s.position.set(x, y, 0.056);
+    icon.add(s);
+    twinkles.push({ s, size, ph: x * 13 + y * 7 });
+  }
+
+  group.add(halo('#e8ecf5', 1.45, 0.24));
+  const coolHalo = glowSprite('#6f7dff', 1.0, 0.16);
+  coolHalo.position.set(0, 0.04, -0.3);
+  group.add(coolHalo);
+
+  icon.rotation.set(-0.05, -0.14, -0.02);
+  group.rotation.y = -0.12;
+
+  let acc = 0;
+  group.userData.tick = (dt, t, env) => {
+    icon.position.y = Math.sin(t * 1.7) * 0.016;
+    icon.rotation.y = -0.14 + Math.sin(t * 0.9) * 0.055;
+    icon.rotation.x = -0.05 + Math.sin(t * 1.3) * 0.025;
+    icon.rotation.z = -0.02 + Math.sin(t * 1.1) * 0.015;
+    mark.rotation.y = Math.sin(t * 1.25) * 0.42;
+    mark.rotation.z = Math.sin(t * 0.8 + 0.4) * 0.12;
+    mark.position.y = 0.035 + Math.sin(t * 2.1 + 0.3) * 0.011;
+    badge.position.y = 0.175 + Math.sin(t * 2.3 + 0.8) * 0.011;
+    badge.rotation.y = Math.sin(t * 1.1 + 0.2) * 0.2;
+    badge.rotation.z = -0.07 + Math.sin(t * 1.6) * 0.04;
+    frontMat.emissiveIntensity = 0.48 + 0.08 * Math.sin(t * 2.4);
+    badgeFaceMat.emissiveIntensity = 0.28 + 0.08 * Math.sin(t * 2.9 + 1.1);
+    markGlow.material.opacity = 0.24 + 0.12 * Math.sin(t * 2.7);
+    coolHalo.material.opacity = 0.13 + 0.05 * Math.sin(t * 1.9 + 1.0);
+    for (const w of twinkles) {
+      const k = 0.5 + 0.5 * Math.sin(t * 2.8 + w.ph);
+      w.s.material.opacity = 0.3 + 0.6 * k;
+      w.s.scale.setScalar(w.size * (0.7 + 0.6 * k));
+    }
+    if (env && env.sparkles) {
+      acc += dt;
+      if (acc > 0.22) {
+        acc = 0;
+        emitLocal(env, group, (Math.random() - 0.5) * 0.56, -0.2 + Math.random() * 0.42, 0.1, {
+          count: 1,
+          colors: ['#ffffff', '#dbe6ff', '#aab1bd', '#8ea6ff'],
+          speed: 0.1,
+          up: 0.34,
+          spread: 0.04,
+          life: 1.05,
+          size: 0.06,
+          gravity: -0.07,
+          drag: 0.6,
+        });
+      }
+    }
+  };
+  return group;
+}
+
+/* -------------------------------------------------- Neon 2 泄露图标 */
+
+function drawSpark4(ctx, cx, cy, R) {
+  const c = R * 0.16;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - R);
+  ctx.quadraticCurveTo(cx + c, cy - c, cx + R, cy);
+  ctx.quadraticCurveTo(cx + c, cy + c, cx, cy + R);
+  ctx.quadraticCurveTo(cx - c, cy + c, cx - R, cy);
+  ctx.quadraticCurveTo(cx - c, cy - c, cx, cy - R);
+  ctx.closePath();
+}
+
+export function buildNeon2() {
+  const group = new THREE.Group();
+  const icon = new THREE.Group();
+  group.add(icon);
+
+  // --- tile body: deep violet glass-metal
+  const bodyMat = phys({
+    color: 0x0e0822,
+    metalness: 0.55,
+    roughness: 0.22,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 1.25,
+    emissive: 0x160a33,
+    emissiveIntensity: 0.6,
+  });
+  icon.add(mk(extrudeShape(roundedRectShape(ICON_W, ICON_W, ICON_R), ICON_D, ICON_B, 4, 18), bodyMat, {}));
+
+  // --- front face: nebula grid, GEMINI 4 / LEAKED, neon border + NEON 2 title
+  const frontTex = tex(1024, 1024, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    clipIcon(ctx, w, h);
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#0c0524');
+    g.addColorStop(0.5, '#150a38');
+    g.addColorStop(1, '#070313');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // cyan / magenta nebula corners
+    let r = ctx.createRadialGradient(190, 140, 10, 190, 140, 560);
+    r.addColorStop(0, 'rgba(80,236,255,0.26)');
+    r.addColorStop(1, 'rgba(80,236,255,0)');
+    ctx.fillStyle = r;
+    ctx.fillRect(0, 0, w, h);
+    r = ctx.createRadialGradient(860, 880, 10, 860, 880, 620);
+    r.addColorStop(0, 'rgba(255,84,228,0.24)');
+    r.addColorStop(1, 'rgba(255,84,228,0)');
+    ctx.fillStyle = r;
+    ctx.fillRect(0, 0, w, h);
+    // faint holo grid
+    ctx.strokeStyle = 'rgba(160,140,255,0.075)';
+    ctx.lineWidth = 2;
+    for (let x = 0; x <= w; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= h; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    // glow spot behind the floating 3D sparkle
+    r = ctx.createRadialGradient(512, 376, 10, 512, 376, 300);
+    r.addColorStop(0, 'rgba(170,140,255,0.34)');
+    r.addColorStop(1, 'rgba(170,140,255,0)');
+    ctx.fillStyle = r;
+    ctx.fillRect(0, 0, w, h);
+    // top labels
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#cfe9ff';
+    ctx.font = 'bold 44px Arial, sans-serif';
+    spacedText(ctx, 'GEMINI 4', 86, 98, 8, 'left');
+    iconRoundRect(ctx, w - 80 - 250, 62, 250, 70, 35, 'rgba(20,10,50,0.62)', '#a48bff', 3.5);
+    ctx.fillStyle = '#f3ecff';
+    ctx.font = `bold 38px ${sansFont}`;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#8f7bff';
+    ctx.shadowBlur = 8;
+    ctx.fillText(t('泄露版', 'LEAKED'), w - 80 - 125, 99);
+    ctx.shadowBlur = 0;
+    // NEON 2 title in neon gradient
+    const tg = ctx.createLinearGradient(0, 700, 0, 860);
+    tg.addColorStop(0, '#7df9ff');
+    tg.addColorStop(0.5, '#b18cff');
+    tg.addColorStop(1, '#ff6be6');
+    ctx.fillStyle = tg;
+    ctx.font = '900 172px "Arial Black", "Helvetica Neue", Arial, sans-serif';
+    ctx.shadowColor = 'rgba(255,92,225,0.85)';
+    ctx.shadowBlur = 44;
+    ctx.fillText('NEON 2', 512, 786);
+    ctx.shadowColor = 'rgba(110,246,255,0.8)';
+    ctx.shadowBlur = 18;
+    ctx.fillText('NEON 2', 512, 786);
+    ctx.shadowBlur = 0;
+    // leaked model id footer
+    ctx.fillStyle = 'rgba(196,214,255,0.8)';
+    ctx.font = 'bold 36px "Courier New", Menlo, Consolas, monospace';
+    spacedText(ctx, 'gemini-4-neon-2-qcd', 512, 914, 2, 'center');
+    ctx.restore();
+    // neon rounded border with an outer bloom pass
+    ctx.save();
+    const bg = ctx.createLinearGradient(36, 36, w - 36, h - 36);
+    bg.addColorStop(0, '#5df6ff');
+    bg.addColorStop(0.5, '#9b7bff');
+    bg.addColorStop(1, '#ff5ce1');
+    ctx.strokeStyle = bg;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.roundRect(36, 36, w - 72, h - 72, 222);
+    ctx.shadowColor = 'rgba(155,123,255,0.9)';
+    ctx.shadowBlur = 46;
+    ctx.lineWidth = 26;
+    ctx.globalAlpha = 0.5;
+    ctx.stroke();
+    ctx.shadowBlur = 22;
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 13;
+    ctx.stroke();
+    ctx.restore();
+  });
+  const frontMat = phys({
+    map: frontTex,
+    roughness: 0.3,
+    metalness: 0.15,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 0.95,
+    emissive: 0xffffff,
+    emissiveMap: frontTex,
+    emissiveIntensity: 0.56,
+    transparent: true,
+    alphaTest: 0.02,
+  });
+  icon.add(mk(new THREE.PlaneGeometry(ICON_ART, ICON_ART), frontMat, { z: ICON_ART_Z, cast: false }));
+
+  // --- back face: glowing sparkle glyph + serial line
+  const backTex = tex(1024, 1024, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    clipIcon(ctx, w, h);
+    const g = ctx.createRadialGradient(512, 440, 40, 512, 512, 780);
+    g.addColorStop(0, '#1a0d44');
+    g.addColorStop(1, '#070313');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(160,140,255,0.07)';
+    ctx.lineWidth = 2;
+    for (let y = 0; y <= h; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    // big neon sparkle
+    const sg = ctx.createLinearGradient(0, 292, 0, 588);
+    sg.addColorStop(0, '#6ef6ff');
+    sg.addColorStop(0.5, '#a98bff');
+    sg.addColorStop(1, '#ff6be6');
+    drawSpark4(ctx, 512, 440, 150);
+    ctx.fillStyle = sg;
+    ctx.shadowColor = 'rgba(170,120,255,0.9)';
+    ctx.shadowBlur = 52;
+    ctx.fill();
+    ctx.shadowBlur = 16;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // lettering
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#eadfff';
+    ctx.font = 'bold 40px Arial, sans-serif';
+    spacedText(ctx, 'NEON 2 · LEAK ICON', 512, 714, 6, 'center');
+    ctx.fillStyle = 'rgba(190,200,240,0.75)';
+    ctx.font = `bold 30px ${sansFont}`;
+    ctx.fillText(t('No. 2026 / 058 · 圣诞拆礼夜', 'No. 2026 / 058 · Unwrap the Magic'), 512, 786);
+    ctx.restore();
+  });
+  const backMat = std({ map: backTex, roughness: 0.4, metalness: 0.35, envMapIntensity: 0.9, transparent: true, alphaTest: 0.02 });
+  icon.add(mk(new THREE.PlaneGeometry(ICON_ART, ICON_ART), backMat, { z: -ICON_ART_Z, ry: Math.PI, cast: false }));
+
+  // --- floating neon sparkle (big + mini) with gradient vertex colours
+  const starMat = phys({
+    vertexColors: true,
+    metalness: 0.3,
+    roughness: 0.16,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.35,
+    emissive: 0x8a5bff,
+    emissiveIntensity: 0.45,
+  });
+  const starGlowMat = basic({ vertexColors: true, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+
+  const starA = new THREE.Group();
+  const geoA = gradientStar(0.14, 0.03, 0.011, '#ff62e0', '#a17dff', '#6ef6ff');
+  starA.add(mk(geoA, starMat, {}));
+  const glowA = mk(geoA, starGlowMat, { cast: false });
+  glowA.scale.setScalar(1.22);
+  glowA.position.z = -0.002;
+  starA.add(glowA);
+  starA.position.set(0, 0.07, 0.1);
+  icon.add(starA);
+
+  const starB = new THREE.Group();
+  const geoB = gradientStar(0.055, 0.02, 0.006, '#ff62e0', '#ff8ae8', '#b18cff');
+  starB.add(mk(geoB, starMat, {}));
+  const glowB = mk(geoB, starGlowMat, { cast: false });
+  glowB.scale.setScalar(1.3);
+  starB.add(glowB);
+  starB.position.set(0.175, 0.105, 0.094);
+  icon.add(starB);
+
+  // orbiting neon halo ring (passes behind and in front of the tile)
+  const ringGroup = new THREE.Group();
+  const ringMat = basic({ color: 0xff6be6, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const ringGeo = torus(0.365, 0.0045, 8, 96);
+  ringGeo.rotateX(1.12);
+  ringGeo.rotateZ(0.18);
+  ringGeo.computeBoundingBox();
+  const ringMesh = mk(ringGeo, ringMat, { cast: false });
+  // Decorative halo: keep it out of the collection preview's framing box so the icon fills the
+  // frame at the same scale as the other gifts (the ring still fits inside the framed sphere).
+  ringMesh.userData.previewIgnore = true;
+  ringGroup.add(ringMesh);
+  ringGroup.position.set(0, 0.02, 0);
+  icon.add(ringGroup);
+
+  // glows
+  const starGlow = glowSprite('#9b7bff', 0.72, 0.38);
+  starGlow.position.set(0, 0.07, 0.062);
+  icon.add(starGlow);
+  const cyanGlow = glowSprite('#5df6ff', 0.4, 0.24);
+  cyanGlow.position.set(-0.2, 0.1, 0.06);
+  icon.add(cyanGlow);
+  const pinkGlow = glowSprite('#ff5ce1', 0.4, 0.24);
+  pinkGlow.position.set(0.2, -0.15, 0.06);
+  icon.add(pinkGlow);
+
+  // twinkling stars
+  const twinkles = [];
+  for (const [x, y, size, col] of [[-0.19, -0.03, 0.065, '#bff8ff'], [0.19, -0.05, 0.05, '#ffd6fb'], [0.0, 0.245, 0.05, '#ffffff']]) {
+    const s = glowSprite(col, size, 0.7);
+    s.position.set(x, y, 0.056);
+    icon.add(s);
+    twinkles.push({ s, size, ph: x * 13 + y * 7 });
+  }
+
+  group.add(halo('#8f7bff', 1.5, 0.26));
+  const cyanHalo = glowSprite('#4fd8ff', 1.0, 0.15);
+  cyanHalo.position.set(-0.12, 0.08, -0.3);
+  group.add(cyanHalo);
+  const pinkHalo = glowSprite('#ff5ce1', 1.0, 0.15);
+  pinkHalo.position.set(0.14, -0.08, -0.3);
+  group.add(pinkHalo);
+
+  icon.rotation.set(-0.055, -0.16, -0.02);
+  group.rotation.y = -0.14;
+
+  let acc = 0;
+  group.userData.tick = (dt, t, env) => {
+    icon.position.y = Math.sin(t * 1.6 + 0.4) * 0.016;
+    icon.rotation.y = -0.16 + Math.sin(t * 0.9 + 0.5) * 0.055;
+    icon.rotation.x = -0.055 + Math.sin(t * 1.3 + 0.6) * 0.025;
+    icon.rotation.z = -0.02 + Math.sin(t * 1.1 + 0.2) * 0.015;
+    starA.scale.setScalar(1 + 0.05 * Math.sin(t * 2.6));
+    starA.rotation.z = Math.sin(t * 0.9) * 0.16;
+    starA.rotation.y = Math.sin(t * 1.25 + 0.3) * 0.34;
+    starB.scale.setScalar(0.94 + 0.1 * Math.sin(t * 2.2 + 1.4));
+    starB.rotation.z = -t * 0.55;
+    starB.rotation.y = Math.sin(t * 1.1 + 1.0) * 0.3;
+    ringGroup.rotation.y = t * 0.72;
+    ringMat.opacity = 0.34 + 0.1 * Math.sin(t * 2.1);
+    frontMat.emissiveIntensity = 0.56 + 0.1 * Math.sin(t * 2.2);
+    starGlow.material.opacity = 0.3 + 0.12 * Math.sin(t * 2.6);
+    starGlow.scale.setScalar(0.72 * (0.94 + 0.08 * Math.sin(t * 2.6)));
+    cyanGlow.material.opacity = 0.2 + 0.08 * Math.sin(t * 1.9);
+    pinkGlow.material.opacity = 0.2 + 0.08 * Math.sin(t * 1.9 + 1.6);
+    cyanHalo.material.opacity = 0.12 + 0.05 * Math.sin(t * 1.7 + 0.5);
+    pinkHalo.material.opacity = 0.12 + 0.05 * Math.sin(t * 1.7 + 2.1);
+    for (const w of twinkles) {
+      const k = 0.5 + 0.5 * Math.sin(t * 2.8 + w.ph);
+      w.s.material.opacity = 0.3 + 0.6 * k;
+      w.s.scale.setScalar(w.size * (0.7 + 0.6 * k));
+    }
+    if (env && env.sparkles) {
+      acc += dt;
+      if (acc > 0.17) {
+        acc = 0;
+        emitLocal(env, group, (Math.random() - 0.5) * 0.58, -0.2 + Math.random() * 0.44, 0.11, {
+          count: 1,
+          colors: ['#5df6ff', '#b18cff', '#ff6be6', '#ffffff'],
+          speed: 0.11,
+          up: 0.36,
+          spread: 0.045,
+          life: 1.05,
+          size: 0.065,
+          gravity: -0.07,
+          drag: 0.6,
         });
       }
     }

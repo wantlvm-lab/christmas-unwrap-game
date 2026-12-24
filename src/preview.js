@@ -26,13 +26,15 @@ const FRONT_DIR = new THREE.Vector3(2.5, 2.2, 6.0).normalize();
 // Bounding box of the model geometry (meshes only, including engine flames): halo / glow /
 // steam sprites are skipped — they can be far bigger than the object itself (the Starship's
 // halo sprite is wider than the ship is tall) and would shrink the model to a dot in the
-// frame. Falls back to the full box if a gift ever has no mesh.
+// frame. Thin decorative orbit meshes can opt out the same way with `userData.previewIgnore`
+// (e.g. Neon 2's halo ring, which spins around its icon). Falls back to the full box if a
+// gift ever has no mesh.
 function solidBox(root) {
   const box = new THREE.Box3();
   const tmp = new THREE.Box3();
   root.updateMatrixWorld(true);
   root.traverse((o) => {
-    if (!o.isMesh || o.isSprite || o.visible === false) return;
+    if (!o.isMesh || o.isSprite || o.visible === false || o.userData?.previewIgnore) return;
     tmp.setFromObject(o);
     if (!tmp.isEmpty()) box.union(tmp);
   });

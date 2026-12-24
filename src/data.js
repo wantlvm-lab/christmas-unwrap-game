@@ -62,7 +62,7 @@ export const RIBBON_STYLES = {
 };
 
 // Rarity tiers. `total` was the tier's original share of the weighted draw (%) — sums to 100.
-// Rounds now use a shuffled bag (createGiftBag): all 55 gifts appear exactly once per round,
+// Rounds now use a shuffled bag (createGiftBag): all 57 gifts appear exactly once per round,
 // so every gift — including hidden ones — is guaranteed within a full round. `total` is only
 // left for the legacy rollGift helper below.
 export const TIERS = [
@@ -142,6 +142,8 @@ const GIFT_ROWS = {
     ['starship', 'SpaceX 星舰飞船', 'SpaceX Starship', '#6fb8ff', '2026 年度最贵金属，不锈钢飞船本体，可完整复用。', { aura: 0.72 }],
     ['wallet', '装满 10 枚 BTC 的硬件冷钱包', '10 BTC Hardware Wallet', '#7dffb2', '提前退休通知书，请妥善保管助记词。', { aura: 0.56 }],
     ['goldenpoop', '24K 黄金热翔', '24K Golden Poop', '#ffd700', '恭喜触发终极隐藏款！把一年的好运全攒在这儿，就为了拆出这一坨热乎的。', { aura: 0.54, fx: 'troll' }],
+    ['grok48', 'Grok 4.8 预告图标', 'Grok 4.8 Teaser Icon', '#e8ecf5', '1.7 万亿参数还在 RL，马斯克说“下周就发布”。先把图标拆到手，四舍五入等于首批内测。', { aura: 0.64 }],
+    ['neon2', 'Neon 2 泄露图标', 'Neon 2 Leak Icon', '#7df9ff', 'Vertex AI 配额页里一闪而过的 gemini-4-neon-2-qcd。官方还没官宣，你已经先拆到了。', { aura: 0.66 }],
   ],
 };
 
@@ -202,6 +204,8 @@ const GIFT_DESC_EN = {
   starship: '2026’s priciest metal: a fully reusable stainless-steel spacecraft.',
   wallet: 'Your early-retirement notice. Guard that seed phrase.',
   goldenpoop: 'You hit the ultimate secret! A whole year of luck, saved up for this warm little pile.',
+  grok48: '1.7 trillion parameters, still in RL — Musk says it ships “next week.” Unwrap the icon now and call it early access.',
+  neon2: 'The mysterious gemini-4-neon-2-qcd that briefly surfaced in Vertex AI quotas. Not officially announced — and you already unwrapped it.',
 };
 
 export const GIFTS = Object.entries(GIFT_ROWS).flatMap(([tierKey, rows]) => {
@@ -251,7 +255,7 @@ export const UNCOLLECTED_BOOST = 4;
 /**
  * A fresh "gift bag" containing every gift exactly once.
  * Drawing from the bag without replacement guarantees a round never repeats a gift
- * until all 55 have been opened. The first draw of a new round avoids repeating the
+ * until all 57 have been opened. The first draw of a new round avoids repeating the
  * very last gift of the previous round.
  *
  * `collection` is the 我的展柜 map ({ [giftId]: count }, optional). When it is partially filled, the bag

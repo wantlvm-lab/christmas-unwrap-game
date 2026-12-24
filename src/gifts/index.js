@@ -41,7 +41,7 @@ import {
   buildGrokCard,
   buildSteamCard,
 } from './epic_cards.js';
-import { buildGoldenPoop, buildStarship, buildWallet } from './hidden.js';
+import { buildGoldenPoop, buildGrok48, buildNeon2, buildStarship, buildWallet } from './hidden.js';
 
 export const BUILDERS = {
   // N · 普通
@@ -104,6 +104,8 @@ export const BUILDERS = {
   starship: buildStarship,
   wallet: buildWallet,
   goldenpoop: buildGoldenPoop,
+  grok48: buildGrok48,
+  neon2: buildNeon2,
 };
 
 /**
