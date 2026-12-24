@@ -74,6 +74,17 @@ export class UI {
       collectionDraws: $('collection-draws'),
       collectionFill: $('collection-fill'),
       btnCollectionClose: $('btn-collection-close'),
+      detail: $('collection-detail'),
+      detailCanvas: $('col-detail-canvas'),
+      detailChip: $('col-detail-chip'),
+      detailLabel: $('col-detail-label'),
+      detailName: $('col-detail-name'),
+      detailEn: $('col-detail-en'),
+      detailDesc: $('col-detail-desc'),
+      detailCount: $('col-detail-count'),
+      detailPoints: $('col-detail-points'),
+      btnDetailBack: $('btn-detail-back'),
+      btnDetailClose: $('btn-detail-close'),
       toast: $('toast'),
       fxFlash: $('flash-fx'),
       fxTroll: $('troll-fx'),
@@ -85,6 +96,9 @@ export class UI {
     this._lastTimerText = '';
     this._fxTimers = new Set();
     this.collection = {}; // shared reference to Game.collection (giftId -> times opened)
+    this.onDetailOpen = null; // (gift) => void — wired in main.js to the 3D preview
+    this.onDetailClose = null; // () => void
+    this._detailId = null;
     this._initTrollSparks();
   }
 
@@ -424,8 +438,13 @@ export class UI {
         const n = col[g.id] | 0;
         const got = n > 0;
         return (
-          `<article class="col-card ${got ? 'is-owned' : 'is-locked'}" data-tier="${tier.key}" data-id="${esc(g.id)}" aria-label="${got ? `${esc(g.name)}，已拥有 ${n} 件` : `未获得，${esc(tier.label)}礼物`}">` +
-          `<div class="col-card__art"><img src="assets/thumbs/${esc(g.id)}.webp" alt="" loading="lazy" decoding="async" draggable="false" /></div>` +
+          `<article class="col-card ${got ? 'is-owned' : 'is-locked'}" data-tier="${tier.key}" data-id="${esc(g.id)}"` +
+          (got ? ' role="button" tabindex="0"' : '') +
+          ` aria-label="${got ? `${esc(g.name)}，已拥有 ${n} 件，点击查看 3D 模型` : `未获得，${esc(tier.label)}礼物`}">` +
+          '<div class="col-card__art">' +
+          `<img src="assets/thumbs/${esc(g.id)}.webp" alt="" loading="lazy" decoding="async" draggable="false" />` +
+          (got ? '<span class="col-card__zoom" aria-hidden="true">3D</span>' : '') +
+          '</div>' +
           '<div class="col-card__meta">' +
           `<span class="col-card__name">${got ? esc(g.name) : '？？？'}</span>` +
           '<span class="col-card__foot">' +
@@ -461,9 +480,73 @@ export class UI {
   hideCollection() {
     const el = this.el.collection;
     if (!el || !el.classList.contains('is-on')) return;
+    this.closeDetail({ silent: true });
     el.classList.remove('is-on');
     el.setAttribute('aria-hidden', 'true');
     if (el.contains(document.activeElement)) document.activeElement.blur();
+  }
+
+  /* --------------------------------------------- showcase 3D detail (模型预览) */
+
+  isDetailOpen() {
+    return !!this.el.detail && this.el.detail.classList.contains('is-on');
+  }
+
+  /**
+   * Open the live 3D preview for one gift. Locked cards bounce and toast instead.
+   * Returns true when the detail opened.
+   */
+  openDetail(giftId) {
+    const el = this.el.detail;
+    const gift = GIFTS.find((g) => g.id === giftId);
+    const n = gift ? this.collection[gift.id] | 0 : 0;
+    if (!el || !gift || n <= 0) {
+      const card = this.el.collectionBody?.querySelector(`.col-card[data-id="${giftId}"]`);
+      if (card) {
+        card.classList.remove('is-shake');
+        void card.offsetWidth;
+        card.classList.add('is-shake');
+        setTimeout(() => card.classList.remove('is-shake'), 420);
+      }
+      this.toast('还没拆到这件礼物，先去拆一轮吧');
+      return false;
+    }
+    const tier = TIERS.find((t) => t.key === gift.tier) || TIERS[0];
+    el.dataset.tier = tier.key;
+    el.dataset.id = gift.id;
+    this.el.detailChip.className = `tier-chip tier-chip--${tier.key}`;
+    this.el.detailChip.textContent = tier.tag;
+    this.el.detailLabel.textContent = `${tier.label}礼物`;
+    this.el.detailName.textContent = gift.name;
+    this.el.detailEn.textContent = gift.en || '';
+    this.el.detailDesc.textContent = gift.desc || '';
+    this.el.detailCount.textContent = `×${n}`;
+    this.el.detailPoints.textContent = String(gift.points ?? 0);
+    this._detailId = gift.id;
+    el.classList.add('is-on');
+    el.setAttribute('aria-hidden', 'false');
+    this.onDetailOpen?.(gift);
+    // The dialog starts at visibility:hidden and transitions in; focus only sticks once the
+    // computed style has flipped to visible, so defer one tick.
+    clearTimeout(this._detailFocusTimer);
+    this._detailFocusTimer = setTimeout(() => {
+      if (this._detailId === gift.id) (this.el.btnDetailBack || this.el.btnDetailClose)?.focus({ preventScroll: true });
+    }, 40);
+    return true;
+  }
+
+  closeDetail({ silent = false } = {}) {
+    const el = this.el.detail;
+    if (!el || !el.classList.contains('is-on')) return;
+    el.classList.remove('is-on');
+    el.setAttribute('aria-hidden', 'true');
+    const id = this._detailId;
+    this._detailId = null;
+    this.onDetailClose?.();
+    if (!silent) {
+      const card = id ? this.el.collectionBody?.querySelector(`.col-card[data-id="${id}"]`) : null;
+      (card || this.el.btnCollectionClose)?.focus({ preventScroll: true });
+    }
   }
 
   /* ------------------------------------------------------------------ toast */

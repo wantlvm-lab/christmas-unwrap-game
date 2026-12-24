@@ -266,6 +266,45 @@
           </header>
           <div id="collection-body" class="collection__body"></div>
         </div>
+
+        <!-- Live 3D model preview for an owned card -->
+        <div id="collection-detail" class="col-detail" aria-hidden="true">
+          <div class="col-detail__panel" role="dialog" aria-modal="true" aria-labelledby="col-detail-name">
+            <button id="btn-detail-back" class="col-detail__back" type="button" aria-label="返回展柜" title="返回展柜（Esc）">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 12H6m5.5-5.5L6 12l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>返回</span>
+            </button>
+            <button id="btn-detail-close" class="icon-btn col-detail__close" type="button" aria-label="关闭模型预览" title="关闭（Esc）">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close" /></svg>
+            </button>
+            <div class="col-detail__stage">
+              <canvas id="col-detail-canvas" class="col-detail__canvas" aria-label="礼物 3D 模型预览"></canvas>
+              <span class="col-detail__hint" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                  <path d="M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                拖动旋转
+              </span>
+            </div>
+            <div class="col-detail__info">
+              <p class="eyebrow eyebrow--plain col-detail__eyebrow">3D Preview</p>
+              <div class="col-detail__tags">
+                <span id="col-detail-chip" class="tier-chip"></span>
+                <span id="col-detail-label" class="col-detail__tierlabel"></span>
+              </div>
+              <h3 id="col-detail-name" class="col-detail__name"></h3>
+              <p id="col-detail-en" class="col-detail__en"></p>
+              <p id="col-detail-desc" class="col-detail__desc"></p>
+              <dl class="col-detail__stats">
+                <div><dt>已拥有</dt><dd id="col-detail-count">×0</dd></div>
+                <div><dt>图鉴分值</dt><dd id="col-detail-points">0</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- Full-screen FX: camera flash (Leica) & golden scam (hidden troll gift) -->

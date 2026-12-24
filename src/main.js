@@ -8,6 +8,7 @@ import { Game } from './game.js';
 import { UI } from './ui.js';
 import { GameAudio } from './audio.js';
 import { GiftWarmer } from './prewarm.js';
+import { GiftPreview } from './preview.js';
 
 const canvas = document.getElementById('stage');
 const ui = new UI();
@@ -60,6 +61,18 @@ loadAssets(renderer, (p) => {
     const warmer = new GiftWarmer(stage, assets);
     game.warmer = warmer;
     window.__warmer = warmer;
+
+    // Showcase 3D preview: the second WebGL stage is created on first use so boot / play keep
+    // their existing cost until someone actually opens a card.
+    let preview = null;
+    ui.onDetailOpen = (gift) => {
+      if (!preview) {
+        preview = new GiftPreview(ui.el.detailCanvas, assets);
+        window.__preview = preview;
+      }
+      preview.show(gift);
+    };
+    ui.onDetailClose = () => preview && preview.hide();
 
     wireInput();
     // Warm up shaders & render one frame behind the loading overlay
@@ -182,6 +195,46 @@ function wireInput() {
   el.collection.addEventListener('pointerdown', (e) => {
     if (e.target === el.collection) ui.hideCollection();
   });
+
+  // Showcase cards: owned cards open the live 3D preview, locked cards bounce + toast.
+  // Delegate from `document`, NOT from #collection-body: on touch devices a click listener on
+  // the scroll container makes Blink's touch adjustment retarget taps on the 10px backdrop gutter
+  // to the scroller, so tapping beside the panel would no longer dismiss the showcase.
+  document.addEventListener('click', (e) => {
+    const card = e.target.closest ? e.target.closest('.col-card') : null;
+    if (!card || !el.collectionBody.contains(card)) return;
+    audio.unlock();
+    if (card.classList.contains('is-owned')) {
+      audio.uiClick();
+      ui.openDetail(card.dataset.id);
+    } else {
+      audio.hoverTick();
+      ui.openDetail(card.dataset.id);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+    const card = e.target.closest ? e.target.closest('.col-card.is-owned') : null;
+    if (!card) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    audio.unlock();
+    audio.uiClick();
+    ui.openDetail(card.dataset.id);
+  });
+
+  // 3D preview dialog: top-left back button + top-right close button + backdrop tap all return
+  // to the showcase; drag on the canvas is handled in preview.js.
+  const leaveDetail = () => {
+    audio.uiClick();
+    ui.closeDetail();
+  };
+  click(el.btnDetailBack, leaveDetail);
+  click(el.btnDetailClose, leaveDetail);
+  el.detail.addEventListener('pointerdown', (e) => {
+    if (e.target === el.detail) ui.closeDetail();
+  });
   click(el.btnSound, () => toggleMute());
 
   // Keyboard
@@ -193,7 +246,9 @@ function wireInput() {
       if (k === 'Escape') {
         e.preventDefault();
         audio.uiClick();
-        ui.hideCollection();
+        // Esc backs out one layer at a time: 3D preview first, then the showcase itself.
+        if (ui.isDetailOpen()) ui.closeDetail();
+        else ui.hideCollection();
       } else if (k === 'm' || k === 'M') {
         if (!e.repeat) {
           audio.unlock();
