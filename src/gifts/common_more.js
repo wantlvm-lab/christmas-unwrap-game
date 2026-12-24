@@ -22,6 +22,7 @@ import {
   torus,
   tube,
 } from './materials.js';
+import { t, IS_EN, fitFont, sansFont } from '../i18n.js';
 
 const cap = (r, len, seg = 12) => new THREE.CapsuleGeometry(r, len, 4, seg);
 
@@ -342,8 +343,9 @@ export function buildMug() {
     ctx.fillText("WORLD'S BEST", w / 2, 112);
     ctx.fillText('BOSS', w / 2, 216);
     ctx.fillStyle = '#c41e2f';
-    ctx.font = 'bold 74px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('★ 世界最好老板 ★', w / 2, 326);
+    const mugLabel = t('★ 世界最好老板 ★', '★ WORLD’S BEST BOSS ★');
+    fitFont(ctx, mugLabel, 74, 'bold', sansFont, w - 90);
+    ctx.fillText(mugLabel, w / 2, 326);
     ctx.strokeStyle = '#c41e2f';
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -543,12 +545,14 @@ export function buildTicket() {
     ctx.fillStyle = '#ffe9b0';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.font = '900 60px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('幸运刮刮乐', 66, 86);
+    const tTitle = t('幸运刮刮乐', 'Lucky Scratch');
+    fitFont(ctx, tTitle, 60, '900', sansFont, 330);
+    ctx.fillText(tTitle, 66, 86);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#ffd76a';
-    ctx.font = 'bold 34px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('头奖 ¥1,000,000', w - 64, 86);
+    const tPrize = t('头奖 ¥1,000,000', 'Jackpot ¥1,000,000');
+    fitFont(ctx, tPrize, 34, 'bold', sansFont, 270);
+    ctx.fillText(tPrize, w - 64, 86);
 
     // play area frame
     ctx.fillStyle = '#fffdf6';
@@ -582,8 +586,9 @@ export function buildTicket() {
     }
     // hint text on foil
     ctx.fillStyle = 'rgba(70,76,86,0.8)';
-    ctx.font = 'bold 26px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('刮开此涂层 · 有机会获得 ¥1,000,000', w / 2, 190);
+    const tHint = t('刮开此涂层 · 有机会获得 ¥1,000,000', 'Scratch here to win ¥1,000,000');
+    fitFont(ctx, tHint, 26, 'bold', sansFont, w - 130);
+    ctx.fillText(tHint, w / 2, 190);
 
     // scratched blob revealing the result
     ctx.save();
@@ -608,12 +613,14 @@ export function buildTicket() {
     ctx.save();
     ctx.translate(w / 2 + 30, 305);
     ctx.rotate(-0.07);
-    ctx.font = '900 96px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('谢谢惠顾', 0, 0);
+    const tLose = t('谢谢惠顾', 'No Prize');
+    fitFont(ctx, tLose, 96, '900', sansFont, 420);
+    ctx.fillText(tLose, 0, 0);
     ctx.restore();
     ctx.fillStyle = '#6b5a3a';
-    ctx.font = 'bold 27px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('差一点就中奖啦，下次一定！', w / 2 + 34, 362);
+    const tSub = t('差一点就中奖啦，下次一定！', 'So close! Better luck next time!');
+    fitFont(ctx, tSub, 27, 'bold', sansFont, 400);
+    ctx.fillText(tSub, w / 2 + 34, 362);
     // sad face
     ctx.strokeStyle = '#c41e2f';
     ctx.lineWidth = 6;
@@ -638,8 +645,9 @@ export function buildTicket() {
     ctx.roundRect(-70, -32, 140, 64, 8);
     ctx.stroke();
     ctx.fillStyle = 'rgba(196,30,47,0.85)';
-    ctx.font = 'bold 34px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('未中奖', 0, 2);
+    const tStamp = t('未中奖', 'NO WIN');
+    fitFont(ctx, tStamp, 34, 'bold', sansFont, 122);
+    ctx.fillText(tStamp, 0, 2);
     ctx.restore();
     ctx.restore();
     // foil scrapes around the blob
@@ -655,11 +663,12 @@ export function buildTicket() {
     // footer
     ctx.fillStyle = '#7a3a12';
     ctx.textAlign = 'left';
-    ctx.font = 'bold 25px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('有效期至 2025.12.31 · 兑奖地点：梦里', 44, 442);
+    const tValid = t('有效期至 2025.12.31 · 兑奖地点：梦里', 'Valid until 2025.12.31 · Redeem in a dream');
+    fitFont(ctx, tValid, 25, 'bold', sansFont, 452);
+    ctx.fillText(tValid, 44, 442);
     ctx.fillStyle = '#9a8a6a';
     ctx.font = 'bold 20px "Courier New", monospace';
-    ctx.fillText('No. 20251231 · 感谢参与', 44, 472);
+    ctx.fillText(t('No. 20251231 · 感谢参与', 'No. 20251231 · Thanks for playing'), 44, 472);
     // barcode
     ctx.fillStyle = '#2b2418';
     let bx = w - 250;
@@ -847,14 +856,18 @@ export function buildCarton() {
     ctx.font = '900 36px "Arial Black", Arial, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText('EXPRESS · 空运', 24, 36);
+    ctx.fillText(t('EXPRESS · 空运', 'EXPRESS · AIR'), 24, 36);
     ctx.fillStyle = '#222';
-    ctx.font = 'bold 30px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('收件人：拆礼物的你', 24, 104);
-    ctx.fillText('内件：空气（赠品）', 24, 148);
-    ctx.font = 'bold 22px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const cTo = t('收件人：拆礼物的你', 'To: You, the Gift Unwrapper');
+    fitFont(ctx, cTo, 30, 'bold', sansFont, 464);
+    ctx.fillText(cTo, 24, 104);
+    const cIn = t('内件：空气（赠品）', 'Contents: Air (free gift)');
+    fitFont(ctx, cIn, 30, 'bold', sansFont, 464);
+    ctx.fillText(cIn, 24, 148);
     ctx.fillStyle = '#555';
-    ctx.fillText('重量：0 g · 请轻拿轻放', 24, 190);
+    const cWt = t('重量：0 g · 请轻拿轻放', 'Weight: 0 g · Handle with care');
+    fitFont(ctx, cWt, 22, 'bold', sansFont, 464);
+    ctx.fillText(cWt, 24, 190);
     // barcode
     ctx.fillStyle = '#111';
     let bx = 24;
@@ -873,9 +886,10 @@ export function buildCarton() {
     ctx.arc(0, 0, 76, 0, TAU);
     ctx.stroke();
     ctx.fillStyle = 'rgba(196,30,47,0.85)';
-    ctx.font = '900 92px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const cStamp = t('空', 'AIR');
+    fitFont(ctx, cStamp, 92, '900', sansFont, 112);
     ctx.textAlign = 'center';
-    ctx.fillText('空', 0, 4);
+    ctx.fillText(cStamp, 0, 4);
     ctx.restore();
   });
   root.add(mk(new THREE.PlaneGeometry(0.25, 0.166), std({ map: labelTex, roughness: 0.7, metalness: 0 }), { x: 0.13, y: -0.03, z: D / 2 + 0.0015, cast: false }));
@@ -889,15 +903,21 @@ export function buildCarton() {
     ctx.strokeRect(6, 6, w - 12, h - 12);
     ctx.fillStyle = '#333';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 30px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('装箱清单', w / 2, 62);
-    ctx.font = 'bold 24px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const sHead = t('装箱清单', 'PACKING LIST');
+    fitFont(ctx, sHead, 30, 'bold', sansFont, 220);
+    ctx.fillText(sHead, w / 2, 62);
+    ctx.font = 'bold 24px "PingFang SC", "Microsoft YaHei", "Arial", sans-serif';
     ctx.fillStyle = '#666';
-    ctx.fillText('空气 × 1 箱', w / 2, 118);
-    ctx.fillText('（已抽真空）', w / 2, 158);
+    const sAir = t('空气 × 1 箱', 'Air × 1 box');
+    fitFont(ctx, sAir, 24, 'bold', sansFont, 220);
+    ctx.fillText(sAir, w / 2, 118);
+    const sVac = t('（已抽真空）', '(vacuum-sealed)');
+    fitFont(ctx, sVac, 24, 'bold', sansFont, 220);
+    ctx.fillText(sVac, w / 2, 158);
     ctx.fillStyle = '#c41e2f';
-    ctx.font = 'bold 26px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('谢谢惠顾', w / 2, 240);
+    const sThx = t('谢谢惠顾', 'Thanks for playing');
+    fitFont(ctx, sThx, 26, 'bold', sansFont, 220);
+    ctx.fillText(sThx, w / 2, 240);
   });
   root.add(mk(new THREE.PlaneGeometry(0.17, 0.21), std({ map: slipTex, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }), { x: 0.04, y: -H / 2 + T + 0.002, z: 0.02, rx: -Math.PI / 2, rz: 0.32, cast: false }));
 
@@ -933,12 +953,13 @@ export function buildChopsticks() {
     ctx.fillStyle = '#f6efdf';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 24px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('一次性筷子 · 请勿浪费', w / 2, h - 50);
+    const kLabel = t('一次性筷子 · 请勿浪费', 'Disposable Chopsticks');
+    fitFont(ctx, kLabel, 24, 'bold', sansFont, 222);
+    ctx.fillText(kLabel, w / 2, h - 50);
     ctx.fillStyle = '#c41e2f';
-    ctx.font = '900 68px "PingFang SC", "Microsoft YaHei", sans-serif';
-    const chars = ['按', '时', '吃', '饭'];
-    for (let i = 0; i < chars.length; i++) ctx.fillText(chars[i], w / 2, 84 + i * 78);
+    const chars = IS_EN ? ['EAT', 'ON', 'TIME'] : ['按', '时', '吃', '饭'];
+    fitFont(ctx, 'TIME', 68, '900', sansFont, 210);
+    for (let i = 0; i < chars.length; i++) ctx.fillText(chars[i], w / 2, IS_EN ? 150 + i * 90 : 84 + i * 78);
     ctx.fillStyle = '#b8862e';
     ctx.font = 'bold 18px Arial, sans-serif';
     ctx.fillText('NO. 2026', w / 2, 38);
@@ -1116,14 +1137,16 @@ export function buildToothpaste() {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#0e7f90';
-      ctx.font = '900 92px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText('薄荷牙膏', 0, 208);
+      const pName = t('薄荷牙膏', 'MINT TOOTHPASTE');
+      fitFont(ctx, pName, 92, '900', sansFont, 700);
+      ctx.fillText(pName, 0, 208);
       ctx.fillStyle = '#17b6c8';
       ctx.font = '900 46px "Arial Black", Arial, sans-serif';
       ctx.fillText('MINT FRESH', 0, 288);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 30px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText('净含量 120g · 清新口气', 0, h - 42);
+      const pNet = t('净含量 120g · 清新口气', 'Net wt 120 g · Fresh breath');
+      fitFont(ctx, pNet, 30, 'bold', sansFont, 720);
+      ctx.fillText(pNet, 0, h - 42);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 26px Arial, sans-serif';
       ctx.fillText('FRESH · CLEAN · COOL', 0, 40);
@@ -1312,8 +1335,9 @@ export function buildChips() {
     ctx.fillText('POTATO CHIPS', w / 2, 82);
     // subline
     ctx.fillStyle = '#7a2c00';
-    ctx.font = '900 44px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('大波浪薯片 · 精选氮气', w / 2, 186);
+    const cSub = t('大波浪薯片 · 精选氮气', 'WAVY CHIPS · SELECTED NITROGEN');
+    fitFont(ctx, cSub, 44, '900', sansFont, 560);
+    ctx.fillText(cSub, w / 2, 186);
     // white badge circle
     ctx.fillStyle = '#fff8e2';
     ctx.beginPath();
@@ -1326,8 +1350,9 @@ export function buildChips() {
     ctx.font = '900 112px "Arial Black", Arial, sans-serif';
     ctx.fillText('70%', w / 2, 400);
     ctx.fillStyle = '#b3211f';
-    ctx.font = '900 54px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('都是空气', w / 2, 492);
+    const cAir = t('都是空气', 'JUST AIR');
+    fitFont(ctx, cAir, 54, '900', sansFont, 286);
+    ctx.fillText(cAir, w / 2, 492);
     // little chips around the badge
     for (const [x, y, r] of [[92, 320, -0.4], [548, 330, 0.5], [96, 540, 0.3], [552, 550, -0.3]]) {
       ctx.save();
@@ -1351,11 +1376,13 @@ export function buildChips() {
     ctx.roundRect(24, 676, w - 48, 88, 16);
     ctx.fill();
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 36px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('净含量：薯片 30g ＋ 氮气 100g', w / 2, 721);
+    const cNet = t('净含量：薯片 30g ＋ 氮气 100g', 'Net wt: chips 30 g + nitrogen 100 g');
+    fitFont(ctx, cNet, 36, 'bold', sansFont, 556);
+    ctx.fillText(cNet, w / 2, 721);
     ctx.fillStyle = '#7a3a00';
-    ctx.font = 'bold 26px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('图片仅供参考 · 开袋请深呼吸', w / 2, 806);
+    const cNote = t('图片仅供参考 · 开袋请深呼吸', 'Serving suggestion · open and breathe deeply');
+    fitFont(ctx, cNote, 26, 'bold', sansFont, 560);
+    ctx.fillText(cNote, w / 2, 806);
   });
   const labelGeo = new THREE.PlaneGeometry(0.42, 0.55, 10, 12);
   const lp = labelGeo.attributes.position;
@@ -1769,11 +1796,12 @@ export function buildThermos() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#c41e2f';
-    ctx.font = '900 108px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('多喝热水', w / 2, 108);
+    const fMain = t('多喝热水', 'DRINK MORE WATER');
+    fitFont(ctx, fMain, 108, '900', sansFont, 560);
+    ctx.fillText(fMain, w / 2, 108);
     ctx.fillStyle = '#b8862e';
     ctx.font = 'bold 30px Arial, sans-serif';
-    ctx.fillText('KEEP  WARM  ·  枸杞养生', w / 2, 196);
+    ctx.fillText(t('KEEP  WARM  ·  枸杞养生', 'KEEP  WARM  ·  GOJI WELLNESS'), w / 2, 196);
     ctx.fillStyle = '#c41e2f';
     ctx.fillRect(170, 226, 300, 5);
   });

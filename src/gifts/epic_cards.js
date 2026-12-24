@@ -18,6 +18,7 @@ import {
   tex,
   torus,
 } from './materials.js';
+import { t, fitFont, sansFont } from '../i18n.js';
 
 const W = 0.82;
 const H = 0.52;
@@ -198,7 +199,7 @@ function backTex({ bg1, bg2, accent }) {
     spaced(ctx, 'UNLIMITED PASS', w / 2, 254, 5, 'center');
     ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.font = 'bold 15px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('No. 2026 / 055 · 圣诞拆礼夜', w / 2, 288);
+    ctx.fillText(t('No. 2026 / 055 · 圣诞拆礼夜', 'No. 2026 / 055 · Unwrap the Magic'), w / 2, 288);
     ctx.restore();
     ctx.strokeStyle = accent;
     ctx.lineWidth = 5;
@@ -326,9 +327,10 @@ export function buildCodexCard() {
     ctx.fillText('Codex', 62, 66);
     roundRect(ctx, 660, 40, 272, 52, 26, '#2ee6a6');
     ctx.fillStyle = '#03150f';
-    ctx.font = 'bold 27px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const cxPill = t('无限使用卡', 'UNLIMITED PASS');
+    fitFont(ctx, cxPill, 27, 'bold', sansFont, 236);
     ctx.textAlign = 'center';
-    ctx.fillText('无限使用卡', 796, 67);
+    ctx.fillText(cxPill, 796, 67);
     // terminal window
     roundRect(ctx, 92, 118, 840, 398, 22, 'rgba(3,16,12,0.92)', 'rgba(46,230,166,0.55)', 3);
     ctx.save();
@@ -457,13 +459,15 @@ export function buildClaudeCard() {
     ctx.font = 'bold 30px Arial, sans-serif';
     spaced(ctx, 'THINK DEEPLY · REST EARLY', 300, 354, 4);
     ctx.fillStyle = '#2b1c14';
-    ctx.font = 'bold 48px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('Claude 无限使用卡', 298, 424);
+    const clTitle = t('Claude 无限使用卡', 'Claude Unlimited Pass');
+    fitFont(ctx, clTitle, 48, 'bold', sansFont, 640);
+    ctx.fillText(clTitle, 298, 424);
     roundRect(ctx, 300, 482, 468, 68, 34, '#d97757');
     ctx.fillStyle = '#fdf3e3';
-    ctx.font = 'bold 34px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const clPill = t('无限对话 · 无限思考', 'Unlimited chats · Endless thinking');
+    fitFont(ctx, clPill, 34, 'bold', sansFont, 420);
     ctx.textAlign = 'center';
-    ctx.fillText('无限对话 · 无限思考', 534, 518);
+    ctx.fillText(clPill, 534, 518);
     ctx.restore();
   });
 
@@ -558,13 +562,15 @@ export function buildGeminiCard() {
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 166px "Helvetica Neue", Arial, sans-serif';
     ctx.fillText('Gemini', 356, 236);
-    ctx.font = 'bold 46px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('多模态 · 无限使用卡', 360, 356);
+    const gmTitle = t('多模态 · 无限使用卡', 'Multimodal Unlimited Pass');
+    fitFont(ctx, gmTitle, 46, 'bold', sansFont, 600);
+    ctx.fillText(gmTitle, 360, 356);
     roundRect(ctx, 360, 414, 472, 64, 32, 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0.65)', 2.5);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 29px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const gmPill = t('图像 · 视频 · 音频 · 文字', 'Image · Video · Audio · Text');
+    fitFont(ctx, gmPill, 29, 'bold', sansFont, 420);
     ctx.textAlign = 'center';
-    ctx.fillText('图像 · 视频 · 音频 · 文字', 596, 447);
+    ctx.fillText(gmPill, 596, 447);
     ctx.restore();
   });
 
@@ -683,13 +689,15 @@ export function buildGrokCard() {
     ctx.font = '900 196px "Arial Black", "Helvetica Neue", Arial, sans-serif';
     ctx.fillText('GROK', 360, 238);
     ctx.fillStyle = '#f2f4f8';
-    ctx.font = 'bold 46px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('毒舌不限量 · 无限使用卡', 364, 358);
+    const gkTitle = t('毒舌不限量 · 无限使用卡', 'Unlimited Snark · Unlimited Pass');
+    fitFont(ctx, gkTitle, 46, 'bold', sansFont, 600);
+    ctx.fillText(gkTitle, 364, 358);
     roundRect(ctx, 364, 414, 440, 64, 32, 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0.45)', 2.5);
     ctx.fillStyle = '#e8ecf5';
-    ctx.font = 'bold 32px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const gkPill = t('实时冲浪 · 永不掉线', 'Real-time surfing · Never offline');
+    fitFont(ctx, gkPill, 32, 'bold', sansFont, 388);
     ctx.textAlign = 'center';
-    ctx.fillText('实时冲浪 · 永不掉线', 584, 447);
+    ctx.fillText(gkPill, 584, 447);
     ctx.restore();
   });
 
@@ -808,8 +816,9 @@ export function buildSteamCard() {
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 160px "Arial Black", "Helvetica Neue", Arial, sans-serif';
     ctx.fillText('STEAM', 350, 236);
-    ctx.font = 'bold 48px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('全游戏库畅玩卡', 356, 350);
+    const stTitle = t('全游戏库畅玩卡', 'Full Library Pass');
+    fitFont(ctx, stTitle, 48, 'bold', sansFont, 600);
+    ctx.fillText(stTitle, 356, 350);
     ctx.fillStyle = 'rgba(178,218,250,0.92)';
     ctx.font = 'bold 26px Arial, sans-serif';
     spaced(ctx, '3000+ GAMES · FULL LIBRARY', 358, 398, 4);
@@ -818,9 +827,10 @@ export function buildSteamCard() {
     pg.addColorStop(1, '#4ab6ff');
     roundRect(ctx, 356, 440, 462, 64, 32, pg);
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 32px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const stPill = t('一个账号 · 整个游戏库', 'One account · Every game');
+    fitFont(ctx, stPill, 32, 'bold', sansFont, 420);
     ctx.textAlign = 'center';
-    ctx.fillText('一个账号 · 整个游戏库', 587, 473);
+    ctx.fillText(stPill, 587, 473);
     ctx.restore();
   });
 
@@ -1028,16 +1038,18 @@ export function buildBlackCard() {
     ctx.font = '900 110px Georgia, "Times New Roman", serif';
     ctx.fillText('∞', 348, 284);
     ctx.fillStyle = '#f3e6c4';
-    ctx.font = 'bold 50px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('全球头等舱 · 无限飞', 452, 284);
+    const bcTitle = t('全球头等舱 · 无限飞', 'Unlimited First Class');
+    fitFont(ctx, bcTitle, 50, 'bold', sansFont, 520);
+    ctx.fillText(bcTitle, 452, 284);
     ctx.fillStyle = '#b99a5a';
     ctx.font = 'bold 26px Arial, sans-serif';
     spaced(ctx, 'GLOBAL FIRST-CLASS · UNLIMITED', 356, 352, 4);
     roundRect(ctx, 356, 428, 470, 66, 33, 'rgba(217,169,78,0.08)', gg, 3);
     ctx.fillStyle = '#f3e6c4';
-    ctx.font = 'bold 32px "PingFang SC", "Microsoft YaHei", sans-serif';
+    const bcPill = t('刷卡即登机 · 里程焦虑清零', 'Swipe to board · Zero mileage anxiety');
+    fitFont(ctx, bcPill, 32, 'bold', sansFont, 430);
     ctx.textAlign = 'center';
-    ctx.fillText('刷卡即登机 · 里程焦虑清零', 591, 462);
+    ctx.fillText(bcPill, 591, 462);
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(217,169,78,0.75)';
     ctx.font = 'bold 22px "SF Mono", Menlo, Consolas, monospace';

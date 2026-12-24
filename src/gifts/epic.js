@@ -17,6 +17,7 @@ import {
   tex,
   torus,
 } from './materials.js';
+import { t, fitFont, sansFont } from '../i18n.js';
 
 /* -------------------------------------------------- 钛金属旗舰手机 */
 
@@ -67,7 +68,7 @@ export function buildPhone() {
     ctx.fillText('10:08', w / 2, h * 0.24);
     ctx.font = 'bold 19px "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    ctx.fillText('12月24日 星期四', w / 2, h * 0.3);
+    ctx.fillText(t('12月24日 星期四', 'Thursday, December 24'), w / 2, h * 0.3);
     // notification cards
     const card = (y, title, body, accent) => {
       ctx.fillStyle = 'rgba(12,24,48,0.55)';
@@ -83,11 +84,11 @@ export function buildPhone() {
       ctx.font = 'bold 16px "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
       ctx.fillText(title, 84, y + 28);
       ctx.fillStyle = 'rgba(255,255,255,0.68)';
-      ctx.font = '14px "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+      fitFont(ctx, body, 14, '', sansFont, w - 84 - 50);
       ctx.fillText(body, 84, y + 48);
     };
-    card(h * 0.66, '圣诞老人', '您的礼物已发货，请注意查收', '#e0455a');
-    card(h * 0.66 + 78, '银行', '账户到账：¥ 999,999.00', '#3aa675');
+    card(h * 0.66, t('圣诞老人', 'Santa Claus'), t('您的礼物已发货，请注意查收', 'Your gift has shipped — watch for it!'), '#e0455a');
+    card(h * 0.66 + 78, t('银行', 'Bank'), t('账户到账：¥ 999,999.00', 'Deposit received: ¥ 999,999.00'), '#3aa675');
     // home bar + flashlight/camera dots
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.beginPath();

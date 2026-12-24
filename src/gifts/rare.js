@@ -21,6 +21,7 @@ import {
   torus,
   tube,
 } from './materials.js';
+import { t, fitFont, sansFont } from '../i18n.js';
 
 /* -------------------------------------------------- 头戴式金属降噪耳机 */
 
@@ -443,9 +444,10 @@ export function buildLatte() {
       ctx.fillText('Merry', 0, h * 0.36);
       ctx.font = '900 82px "Arial Black", Arial, sans-serif';
       ctx.fillText('LATTE', 0, h * 0.5);
-      ctx.font = 'bold 36px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillStyle = '#ffe0a8';
-      ctx.fillText('圣诞限定 · 热拿铁', 0, h * 0.63);
+      const latteSub = t('圣诞限定 · 热拿铁', 'Holiday Edition · Hot Latte');
+      fitFont(ctx, latteSub, 36, 'bold', sansFont, 420);
+      ctx.fillText(latteSub, 0, h * 0.63);
       // little xmas tree
       const tree = (tx, ty, s) => {
         ctx.fillStyle = '#1c6b45';

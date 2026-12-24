@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import {
   GAME_CONFIG,
   GIFTS,
-  RARITY_LABELS,
   WRAP_DESIGNS,
   createGiftBag,
   shuffle,
 } from './data.js';
+import { t as T } from './i18n.js';
 import { BASE_Y, PD, GiftBox } from './giftBox.js';
 import { buildGift } from './gifts/index.js';
 import { MAT_TOP } from './scene.js';
@@ -228,7 +228,13 @@ export class Game {
     this.guideHidden = false;
     // First gift waits for the player's first gesture; subsequent gifts resume the 60s countdown immediately.
     if (this.giftIndex > 0 && this.timeLeft > 0) this.timerRunning = true;
-    this.ui.setHint({ icon: 'i-ribbon', text: '按住滑动，抽开丝带', key: '空格', off: false, pulse: true });
+    this.ui.setHint({
+      icon: 'i-ribbon',
+      text: T('按住滑动，抽开丝带', 'Hold and slide to pull the ribbon'),
+      key: T('空格', 'Space'),
+      off: false,
+      pulse: true,
+    });
   }
 
   _onUntieReady() {
@@ -236,14 +242,14 @@ export class Game {
     this.state = 'tearing';
     this.guideHidden = false;
     this._lastCrackleP = 0;
-    this.ui.setHint({ icon: 'i-pointer', text: '按住并拖动，撕开包装纸', key: '', off: false, pulse: true });
-    this.ui.setTearMeter(true, 0, '撕开包装纸');
+    this.ui.setHint({ icon: 'i-pointer', text: T('按住并拖动，撕开包装纸', 'Hold and drag to tear the wrapping paper'), key: '', off: false, pulse: true });
+    this.ui.setTearMeter(true, 0, T('撕开包装纸', 'Tear the wrapping'));
   }
 
   _onTearProgress(p) {
     if (this.state !== 'tearing') return;
     const k = clamp(p / GAME_CONFIG.BURST_THRESHOLD, 0, 1);
-    this.ui.setTearMeter(true, k, '撕开包装纸');
+    this.ui.setTearMeter(true, k, T('撕开包装纸', 'Tear the wrapping'));
     this.audio.setTearEnergy(0.2 + k * 0.8);
     if (p - this._lastCrackleP > 0.011) {
       this._lastCrackleP = p;
@@ -285,7 +291,13 @@ export class Game {
     this.ui.setTearMeter(false, 0);
     this.ui.setSwipeGuide(false);
     this._swipeOn = false;
-    this.ui.setHint({ icon: 'i-gift', text: '向上滑动或点击，掀开盒盖', key: '空格', off: false, pulse: true });
+    this.ui.setHint({
+      icon: 'i-gift',
+      text: T('向上滑动或点击，掀开盒盖', 'Swipe up or click to lift the lid'),
+      key: T('空格', 'Space'),
+      off: false,
+      pulse: true,
+    });
   }
 
   _onLidOpened() {
@@ -388,7 +400,6 @@ export class Game {
       index: this.giftIndex,
       points: g.points,
       speedBonus: g.speedBonus,
-      rarityLabel: RARITY_LABELS[r],
     });
     this.audio.chime(r);
     this.audio.sparkle(3 + r * 2);
@@ -638,7 +649,7 @@ export class Game {
     this.ui.setSwipeGuide(false);
     this._bowCueOn = false;
     this._swipeOn = false;
-    this.ui.setHint({ icon: 'i-ribbon', text: '丝带抽开啦，准备撕包装纸…', key: '', off: false, pulse: false });
+    this.ui.setHint({ icon: 'i-ribbon', text: T('丝带抽开啦，准备撕包装纸…', 'Ribbon off — get ready to tear the paper…'), key: '', off: false, pulse: false });
   }
 
   _openLid(velBias = null) {
@@ -735,7 +746,7 @@ export class Game {
           lastSparkle: this.box.ribbonPull,
         };
         this.stage.canvas.style.cursor = 'grabbing';
-        this.ui.setTearMeter(true, this.box.ribbonPull, '抽开丝带');
+        this.ui.setTearMeter(true, this.box.ribbonPull, T('抽开丝带', 'Pull the ribbon'));
         this.audio.startRibbonPull();
         this.audio.setRibbonPullEnergy(0.25, this.box.ribbonPull);
         return true;
@@ -771,7 +782,7 @@ export class Game {
           lastSparkle: this.box.lidLift,
         };
         this.stage.canvas.style.cursor = 'grabbing';
-        this.ui.setTearMeter(true, this.box.lidLift, '掀开盒盖');
+        this.ui.setTearMeter(true, this.box.lidLift, T('掀开盒盖', 'Lift the lid'));
         this.audio.startLidSlide();
         this.audio.setLidSlideEnergy(0.25, this.box.lidLift);
         return true;
@@ -795,7 +806,7 @@ export class Game {
         const pullSpan = clamp(Math.min(this.stage.width, this.stage.height) * 0.22, 90, 175);
         const nextPull = clamp(this.box.ribbonPull + step / pullSpan, 0, 1);
         this.box.setRibbonPull(nextPull, d.dirX, d.dirY);
-        this.ui.setTearMeter(true, nextPull, '抽开丝带');
+        this.ui.setTearMeter(true, nextPull, T('抽开丝带', 'Pull the ribbon'));
         this.audio.setRibbonPullEnergy(clamp(step / 16, 0.2, 1), nextPull);
         if (nextPull - d.lastSparkle > 0.22) {
           d.lastSparkle = nextPull;
@@ -843,7 +854,7 @@ export class Game {
         const nextLift = clamp(this.box.lidLift + deltaLift, 0, 1);
         const tiltX = clamp((x - d.startX) / 140, -1, 1);
         this.box.setLidLift(nextLift, tiltX);
-        this.ui.setTearMeter(true, nextLift, '掀开盒盖');
+        this.ui.setTearMeter(true, nextLift, T('掀开盒盖', 'Lift the lid'));
         this.audio.setLidSlideEnergy(clamp(step / 14, 0.2, 1), nextLift);
         if (nextLift - d.lastSparkle > 0.2) {
           d.lastSparkle = nextLift;
@@ -894,7 +905,7 @@ export class Game {
           // Hold most of the loosened progress so a second short swipe finishes effortlessly
           const kept = this.box.ribbonPull * 0.85;
           this.box.setRibbonPull(kept);
-          this.ui.setTearMeter(kept > 0.04, kept, '抽开丝带');
+          this.ui.setTearMeter(kept > 0.04, kept, T('抽开丝带', 'Pull the ribbon'));
         }
         this.stage.canvas.style.cursor = 'grab';
       }
@@ -1049,14 +1060,14 @@ export class Game {
     if (wantRibbonCue) {
       const p = this.box.getBowKnotWorld(_cue);
       const s = this.stage.project(p);
-      this.ui.setBowCue(true, s.x, s.y - 22, { label: '滑开丝带', pillOnly: true });
+      this.ui.setBowCue(true, s.x, s.y - 22, { label: T('滑开丝带', 'Slide the ribbon'), pillOnly: true });
       this.ui.setSwipeGuide(true, s.x, s.y + 4, -6, { compact: false });
       this._bowCueOn = true;
       this._swipeOn = true;
     } else if (wantLidCue) {
       const p = this.box.getLidTopWorld(_cue);
       const s = this.stage.project(p);
-      this.ui.setBowCue(true, s.x, s.y - 46, { label: '上滑掀开盒盖', pillOnly: true });
+      this.ui.setBowCue(true, s.x, s.y - 46, { label: T('上滑掀开盒盖', 'Swipe up to lift the lid'), pillOnly: true });
       this.ui.setSwipeGuide(true, s.x, s.y + 18, -90, { compact: true });
       this._bowCueOn = true;
       this._swipeOn = true;

@@ -12,6 +12,26 @@
       content="圣诞拆礼夜 — 一个可以解开丝带、撕开包装纸、拆出圣诞惊喜的 3D 网页小游戏。"
     />
     <title>圣诞拆礼夜 · Unwrap the Magic</title>
+    <script>
+      // Apply the UI language before first paint: English for English-primary browsers, Chinese otherwise.
+      // ?lang=en|zh overrides the browser preference. main.js swaps the static copy once the bundle boots.
+      (function () {
+        var q = (new URLSearchParams(location.search).get('lang') || '').toLowerCase();
+        var nav = ((navigator.languages && navigator.languages[0]) || navigator.language || 'zh').toLowerCase();
+        var en = q.indexOf('en') === 0 || (q.indexOf('zh') !== 0 && nav.indexOf('en') === 0);
+        if (en) {
+          document.documentElement.lang = 'en';
+          document.documentElement.classList.add('i18n-pending');
+        }
+      })();
+    </script>
+    <style>
+      /* Inline so the untranslated loading copy stays hidden even before the stylesheet loads. */
+      html.i18n-pending .loading__title,
+      html.i18n-pending .loading__hint {
+        visibility: hidden;
+      }
+    </style>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2419'/%3E%3Cpath d='M14 29h36v22a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V29Z' fill='%23e9bd6c'/%3E%3Cpath d='M11 23h42v8H11zM32 23v31' fill='%23f7e3b8'/%3E%3Cpath d='M32 23s-3-11-9-11a5 5 0 0 0 0 10h9Zm0 0s3-11 9-11a5 5 0 0 1 0 10h-9Z' fill='none' stroke='%23f7e3b8' stroke-width='3.4'/%3E%3C/svg%3E"
@@ -77,7 +97,7 @@
     </svg>
 
     <div id="app">
-      <canvas id="stage" aria-label="圣诞礼盒 3D 场景"></canvas>
+      <canvas id="stage" aria-label="圣诞礼盒 3D 场景" data-i18n-aria="stageAria"></canvas>
       <div class="vignette" aria-hidden="true"></div>
       <div class="grain" aria-hidden="true"></div>
 
@@ -90,9 +110,9 @@
             <span class="loading__spark loading__spark--b"></span>
           </div>
           <p class="eyebrow eyebrow--plain">Unwrap the Magic</p>
-          <h1 class="loading__title">正在包装礼物</h1>
+          <h1 class="loading__title" data-i18n="loadingTitle">正在包装礼物</h1>
           <div class="loading__bar"><span id="loading-fill"></span></div>
-          <p id="loading-text" class="loading__hint">点亮圣诞彩灯…</p>
+          <p id="loading-text" class="loading__hint" data-i18n="loadingHint">点亮圣诞彩灯…</p>
         </div>
       </section>
 
@@ -100,25 +120,25 @@
       <header id="hud" class="hud is-hidden">
         <div class="hud__brand">
           <span class="hud__logo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift-solid" /></svg></span>
-          <span class="hud__brand-text">圣诞拆礼夜</span>
+          <span class="hud__brand-text" data-i18n="hudBrand">圣诞拆礼夜</span>
         </div>
         <div class="hud__stats">
-          <div id="stat-gifts" class="stat stat--gifts" title="已拆礼物数量">
+          <div id="stat-gifts" class="stat stat--gifts" title="已拆礼物数量" data-i18n-title="statGiftsTitle">
             <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift-solid" /></svg>
-            <span class="stat__label">已拆</span>
-            <span id="hud-gifts" class="stat__value" aria-label="已拆礼物数量">0</span>
-            <span class="stat__unit">份</span>
+            <span class="stat__label" data-i18n="statGiftsLabel">已拆</span>
+            <span id="hud-gifts" class="stat__value" aria-label="已拆礼物数量" data-i18n-aria="statGiftsAria">0</span>
+            <span class="stat__unit" data-i18n="statGiftsUnit">份</span>
           </div>
-          <div id="stat-timer" class="stat stat--timer" title="剩余时间">
+          <div id="stat-timer" class="stat stat--timer" title="剩余时间" data-i18n-title="statTimerTitle">
             <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock" /></svg>
             <span id="hud-timer" class="stat__value">60</span>
-            <span class="stat__unit">秒</span>
+            <span class="stat__unit" data-i18n="statTimerUnit">秒</span>
           </div>
-          <div class="stat stat--score" title="得分">
-            <span class="stat__label">得分</span>
+          <div class="stat stat--score" title="得分" data-i18n-title="statScoreTitle">
+            <span class="stat__label" data-i18n="statScoreLabel">得分</span>
             <span id="hud-score" class="stat__value">0</span>
           </div>
-          <button id="btn-sound" class="icon-btn" type="button" aria-label="关闭声音" title="声音">
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="关闭声音" title="声音" data-i18n-aria="soundOffAria" data-i18n-title="soundTitle">
             <svg viewBox="0 0 24 24" aria-hidden="true"><use id="sound-icon-use" href="#i-sound-on" /></svg>
           </button>
         </div>
@@ -129,41 +149,41 @@
         <div class="title-panel">
           <div class="title__copy">
             <p class="eyebrow"><span></span>A Cozy Christmas Mini Game<span></span></p>
-            <h1 class="title">圣诞<span>拆礼</span>夜</h1>
-            <p class="title__en">Unwrap the Magic</p>
-            <p class="title__desc">抽开丝带，撕开包装纸，掀开盒盖，<br />把藏在里面的圣诞惊喜拆出来。</p>
+            <h1 class="title" data-i18n-html="titleH1">圣诞<span>拆礼</span>夜</h1>
+            <p class="title__en" data-i18n="titleSub">Unwrap the Magic</p>
+            <p class="title__desc" data-i18n-html="titleDesc">抽开丝带，撕开包装纸，掀开盒盖，<br />把藏在里面的圣诞惊喜拆出来。</p>
           </div>
           <div class="title__cta">
             <div class="title__actions">
               <button id="btn-start" class="btn btn--primary" type="button">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift" /></svg>
-                <span>开始拆礼物</span>
+                <span data-i18n="btnStart">开始拆礼物</span>
                 <svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow" /></svg>
               </button>
               <button id="btn-collection" class="btn btn--ghost btn--collection" type="button">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-collection" /></svg>
-                <span>我的展柜</span>
+                <span data-i18n="btnCollection">我的展柜</span>
                 <em class="btn__badge" data-collection-count>0/55</em>
               </button>
             </div>
             <p class="title__meta">
-              <span>60 秒限时</span><i></i><span>无限拆礼</span><i></i><span>鼠标拖拽 / 手指滑动</span>
+              <span data-i18n="metaTime">60 秒限时</span><i></i><span data-i18n="metaEndless">无限拆礼</span><i></i><span data-i18n="metaControl">鼠标拖拽 / 手指滑动</span>
             </p>
           </div>
         </div>
-        <p class="title__credit">3D 实景渲染 · 高精度材质 · 戴上耳机更有氛围</p>
+        <p class="title__credit" data-i18n="titleCredit">3D 实景渲染 · 高精度材质 · 戴上耳机更有氛围</p>
       </section>
 
       <!-- Play UI -->
       <section id="play-ui" class="play-ui is-hidden">
         <div id="hint" class="hint">
           <svg id="hint-icon" class="hint__icon" viewBox="0 0 24 24" aria-hidden="true"><use id="hint-icon-use" href="#i-ribbon" /></svg>
-          <span id="hint-text">按住滑动，抽开丝带</span>
-          <kbd id="hint-key">空格</kbd>
+          <span id="hint-text" data-i18n="hintRibbon">按住滑动，抽开丝带</span>
+          <kbd id="hint-key" data-i18n="hintKeySpace">空格</kbd>
         </div>
         <div id="tear-meter" class="tear-meter" aria-hidden="true">
           <div class="tear-meter__head">
-            <span id="tear-label">撕开包装纸</span>
+            <span id="tear-label" data-i18n="tearLabel">撕开包装纸</span>
             <span id="tear-percent">0%</span>
           </div>
           <div class="tear-meter__track"><span id="tear-fill"></span></div>
@@ -173,7 +193,7 @@
       <!-- 3D-anchored cues -->
       <div id="bow-cue" class="bow-cue" aria-hidden="true">
         <span class="bow-cue__ring"><svg viewBox="0 0 24 24"><use href="#i-pointer" /></svg></span>
-        <span id="bow-cue-label" class="bow-cue__label">滑开丝带</span>
+        <span id="bow-cue-label" class="bow-cue__label" data-i18n="bowCueRibbon">滑开丝带</span>
       </div>
       <div id="swipe-guide" class="swipe-guide" aria-hidden="true">
         <span class="swipe-guide__trail"></span>
@@ -198,13 +218,13 @@
           </div>
           <div class="reward__action">
             <div class="reward__gain">
-              <span>本份得分</span>
+              <span data-i18n="rewardGainLabel">本份得分</span>
               <strong id="reward-gain">+200</strong>
             </div>
             <p id="reward-breakdown" class="reward__breakdown">礼物 100 · 速度 100</p>
           </div>
         </div>
-        <p class="reward__tap" aria-hidden="true">轻点屏幕继续</p>
+        <p class="reward__tap" aria-hidden="true" data-i18n="rewardTap">轻点屏幕继续</p>
       </section>
 
       <!-- Summary -->
@@ -215,30 +235,30 @@
           <p id="summary-kicker" class="eyebrow eyebrow--plain">Merry Christmas</p>
           <h2 id="summary-title" class="summary__title">圣诞快乐！</h2>
           <p id="summary-sub" class="summary__sub">60 秒拆开 0 份圣诞礼物，手速真不错！</p>
-          <div id="sum-tiers" class="summary__tiers" aria-label="稀有度战利品"></div>
+          <div id="sum-tiers" class="summary__tiers" aria-label="稀有度战利品" data-i18n-aria="sumTiersAria"></div>
           <div class="summary__score">
-            <span class="summary__score-label">本轮得分</span>
+            <span class="summary__score-label" data-i18n="sumScoreLabel">本轮得分</span>
             <strong id="summary-score">1280</strong>
             <span id="summary-best" class="summary__best">最佳纪录 0</span>
           </div>
           <dl class="summary__list">
-            <div><dt>拆开礼物</dt><dd id="sum-opened">0 份</dd></div>
-            <div><dt>礼物分值</dt><dd id="sum-gifts">+0</dd></div>
-            <div><dt>速度奖励</dt><dd id="sum-speed">+0</dd></div>
-            <div><dt>传说 · 隐藏</dt><dd id="sum-rare">0 件</dd></div>
+            <div><dt data-i18n="sumOpened">拆开礼物</dt><dd id="sum-opened">0 份</dd></div>
+            <div><dt data-i18n="sumGifts">礼物分值</dt><dd id="sum-gifts">+0</dd></div>
+            <div><dt data-i18n="sumSpeed">速度奖励</dt><dd id="sum-speed">+0</dd></div>
+            <div><dt data-i18n="sumRare">传说 · 隐藏</dt><dd id="sum-rare">0 件</dd></div>
           </dl>
           <div class="summary__actions">
             <button id="btn-replay" class="btn btn--primary" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-replay" /></svg>
-              <span>再拆一轮</span>
+              <span data-i18n="btnReplay">再拆一轮</span>
             </button>
             <button id="btn-home" class="btn btn--ghost" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home" /></svg>
-              <span>回到首页</span>
+              <span data-i18n="btnHome">回到首页</span>
             </button>
             <button id="btn-collection-summary" class="btn btn--ghost btn--collection btn--wide" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-collection" /></svg>
-              <span>我的展柜</span>
+              <span data-i18n="btnCollection">我的展柜</span>
               <em class="btn__badge" data-collection-count>0/55</em>
             </button>
           </div>
@@ -251,14 +271,14 @@
           <header class="collection__head">
             <div class="collection__top">
               <div>
-                <p class="eyebrow eyebrow--plain collection__eyebrow">My Collection</p>
-                <h2 id="collection-title" class="collection__title">我的展柜</h2>
-                <p class="collection__sub">
+                <p class="eyebrow eyebrow--plain collection__eyebrow" data-i18n="colEyebrow">My Collection</p>
+                <h2 id="collection-title" class="collection__title" data-i18n="colTitle">我的展柜</h2>
+                <p class="collection__sub" data-i18n-html="colSub">
                   已点亮 <strong id="collection-owned">0</strong> / <span id="collection-total">55</span> 件 · 累计拆出
                   <strong id="collection-draws">0</strong> 件
                 </p>
               </div>
-              <button id="btn-collection-close" class="icon-btn collection__close" type="button" aria-label="关闭展柜" title="关闭（Esc）">
+              <button id="btn-collection-close" class="icon-btn collection__close" type="button" aria-label="关闭展柜" title="关闭（Esc）" data-i18n-aria="colCloseAria" data-i18n-title="colCloseTitle">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close" /></svg>
               </button>
             </div>
@@ -270,23 +290,23 @@
         <!-- Live 3D model preview for an owned card -->
         <div id="collection-detail" class="col-detail" aria-hidden="true">
           <div class="col-detail__panel" role="dialog" aria-modal="true" aria-labelledby="col-detail-name">
-            <button id="btn-detail-back" class="col-detail__back" type="button" aria-label="返回展柜" title="返回展柜（Esc）">
+            <button id="btn-detail-back" class="col-detail__back" type="button" aria-label="返回展柜" title="返回展柜（Esc）" data-i18n-aria="detailBackAria" data-i18n-title="detailBackTitle">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M19 12H6m5.5-5.5L6 12l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
-              <span>返回</span>
+              <span data-i18n="detailBack">返回</span>
             </button>
-            <button id="btn-detail-close" class="icon-btn col-detail__close" type="button" aria-label="关闭模型预览" title="关闭（Esc）">
+            <button id="btn-detail-close" class="icon-btn col-detail__close" type="button" aria-label="关闭模型预览" title="关闭（Esc）" data-i18n-aria="detailCloseAria" data-i18n-title="detailCloseTitle">
               <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close" /></svg>
             </button>
             <div class="col-detail__stage">
-              <canvas id="col-detail-canvas" class="col-detail__canvas" aria-label="礼物 3D 模型预览"></canvas>
+              <canvas id="col-detail-canvas" class="col-detail__canvas" aria-label="礼物 3D 模型预览" data-i18n-aria="detailCanvasAria"></canvas>
               <span class="col-detail__hint" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   <path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                   <path d="M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                拖动旋转
+                <span data-i18n="detailHint">拖动旋转</span>
               </span>
             </div>
             <div class="col-detail__info">
@@ -299,8 +319,8 @@
               <p id="col-detail-en" class="col-detail__en"></p>
               <p id="col-detail-desc" class="col-detail__desc"></p>
               <dl class="col-detail__stats">
-                <div><dt>已拥有</dt><dd id="col-detail-count">×0</dd></div>
-                <div><dt>图鉴分值</dt><dd id="col-detail-points">0</dd></div>
+                <div><dt data-i18n="detailOwned">已拥有</dt><dd id="col-detail-count">×0</dd></div>
+                <div><dt data-i18n="detailPoints">图鉴分值</dt><dd id="col-detail-points">0</dd></div>
               </dl>
             </div>
           </div>
@@ -314,8 +334,8 @@
         <div class="fx-troll__rays"></div>
         <div class="fx-troll__banner">
           <span class="fx-troll__star">★</span>
-          <strong>终极隐藏款 · 24K</strong>
-          <span class="fx-troll__sub">LEGENDARY JACKPOT · 金光闪闪</span>
+          <strong data-i18n="trollTitle">终极隐藏款 · 24K</strong>
+          <span class="fx-troll__sub" data-i18n="trollSub">LEGENDARY JACKPOT · 金光闪闪</span>
         </div>
         <div id="troll-sparks" class="fx-troll__sparks"></div>
       </div>

@@ -20,6 +20,7 @@ import {
   torus,
   tube,
 } from './materials.js';
+import { t, fitFont, sansFont } from '../i18n.js';
 
 const cap = (r, len, seg = 12) => new THREE.CapsuleGeometry(r, len, 4, seg);
 
@@ -379,9 +380,10 @@ export function buildPerfume() {
     ctx.font = 'bold 32px Georgia, serif';
     ctx.fillStyle = '#5a2a20';
     ctx.fillText('EAU DE PARFUM', w / 2, 216);
-    ctx.font = 'bold 30px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#8a1a2c';
-    ctx.fillText('圣诞限定 · 2026', w / 2, 266);
+    const pfSub = t('圣诞限定 · 2026', 'Holiday Edition · 2026');
+    fitFont(ctx, pfSub, 30, 'bold', sansFont, w - 120);
+    ctx.fillText(pfSub, w / 2, 266);
   });
   const labelMat = std({ map: labelTex, roughness: 0.35, metalness: 0.22, transparent: true, envMapIntensity: 0.9 });
   bottle.add(mk(new THREE.PlaneGeometry(0.19, 0.126), labelMat, { y: -0.03, z: 0.0662, cast: false }));

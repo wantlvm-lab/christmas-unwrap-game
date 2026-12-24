@@ -18,6 +18,7 @@ import {
   tex,
   torus,
 } from './materials.js';
+import { t as T, fitFont, sansFont } from '../i18n.js';
 
 /* -------------------------------------------------- 劳力士绿水鬼（Submariner Date 116610LV） */
 
@@ -872,7 +873,7 @@ export function buildGoldBar() {
     ctx.lineWidth = 3;
     ctx.strokeRect(24, 24, w - 48, h - 48);
     stamp('999.9', w / 2, 108, '900 64px "Arial Black", Arial, sans-serif', 'rgba(104,62,4,0.88)');
-    stamp('FINE GOLD · 足金', w / 2, 178, 'bold 31px "PingFang SC", "Microsoft YaHei", Arial, sans-serif', 'rgba(104,62,4,0.82)');
+    stamp(T('FINE GOLD · 足金', 'FINE GOLD · 999.9'), w / 2, 178, 'bold 31px "PingFang SC", "Microsoft YaHei", Arial, sans-serif', 'rgba(104,62,4,0.82)');
     stamp('1000 g', 150, 240, 'bold 36px Arial, sans-serif', 'rgba(104,62,4,0.82)');
     stamp('Au 999.9', w - 160, 240, 'bold 32px Arial, sans-serif', 'rgba(104,62,4,0.82)');
     stamp('No. 000026', w / 2, 244, 'bold 22px "Courier New", monospace', 'rgba(104,62,4,0.72)');

@@ -23,6 +23,7 @@ import {
   torus,
   tube,
 } from './materials.js';
+import { t as T, IS_EN, fitFont, sansFont } from '../i18n.js';
 
 /* -------------------------------------------------- 冰镇无糖可乐 */
 
@@ -58,8 +59,9 @@ export function buildCola() {
       ctx.font = 'bold 30px "Arial Black", Impact, sans-serif';
       ctx.fillText('SUGAR · COLA', 0, h * 0.47);
       ctx.fillStyle = '#f2f2f2';
-      ctx.font = 'bold 34px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText('无糖可乐', 0, h * 0.79);
+      const colaWord = T('无糖可乐', 'SUGAR-FREE COLA');
+      fitFont(ctx, colaWord, 34, 'bold', sansFont, 400);
+      ctx.fillText(colaWord, 0, h * 0.79);
       ctx.font = 'bold 18px Arial, sans-serif';
       ctx.fillStyle = '#b9c0c9';
       ctx.fillText('0 kcal · 330 ml · ICE COLD', 0, h * 0.9);
@@ -514,9 +516,10 @@ export function buildAir() {
     ctx.font = 'bold 84px Georgia, serif';
     ctx.fillStyle = '#2f7ec4';
     ctx.fillText('2026', w / 2, 186);
-    ctx.font = 'bold 26px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillStyle = '#3a6c93';
-    ctx.fillText('年度纯净空气 · 限定版', w / 2, 232);
+    const airLabel = T('年度纯净空气 · 限定版', '2026 Pure Air · Limited Edition');
+    fitFont(ctx, airLabel, 26, 'bold', sansFont, 440);
+    ctx.fillText(airLabel, w / 2, 232);
     ctx.font = '20px Arial, sans-serif';
     ctx.fillStyle = '#7a9bb5';
     ctx.fillText('0 kcal · 0 kg · NET WT 0.00 g', w / 2, 266);
@@ -580,10 +583,11 @@ export function buildNoodles() {
       ctx.fillStyle = '#c8202e';
       ctx.fillRect(-w * 0.25, 0, w * 0.5, h * 0.16);
       ctx.fillStyle = '#ffe9a8';
-      ctx.font = 'bold 46px "PingFang SC", "Microsoft YaHei", "Arial Black", sans-serif';
+      const nodBrand = T('深夜泡面', 'MIDNIGHT NOODLES');
+      fitFont(ctx, nodBrand, 46, 'bold', sansFont, w * 0.5 - 40);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('深夜泡面', 0, h * 0.085);
+      ctx.fillText(nodBrand, 0, h * 0.085);
       // lower red field
       ctx.fillStyle = '#c8202e';
       ctx.fillRect(-w * 0.25, h * 0.62, w * 0.5, h * 0.38);
@@ -627,14 +631,16 @@ export function buildNoodles() {
       }
       // big title
       ctx.fillStyle = '#c8202e';
-      ctx.font = '900 92px "PingFang SC", "Microsoft YaHei", "Arial Black", sans-serif';
-      ctx.fillText('红烧牛肉', 0, h * 0.34);
+      const nodTitle = T('红烧牛肉', 'BRAISED BEEF');
+      fitFont(ctx, nodTitle, 92, '900', sansFont, w * 0.5 - 56);
+      ctx.fillText(nodTitle, 0, h * 0.34);
       ctx.fillStyle = '#2b2b2b';
       ctx.font = 'bold 34px "Arial Black", Arial, sans-serif';
       ctx.fillText('MIDNIGHT NOODLES', 0, h * 0.48);
       ctx.fillStyle = '#fff3d0';
-      ctx.font = 'bold 30px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.fillText('凌晨两点 · 大桶装', 0, h * 0.75);
+      const nodSub = T('凌晨两点 · 大桶装', '2 A.M. · Big Bucket');
+      fitFont(ctx, nodSub, 30, 'bold', sansFont, w * 0.5 - 60);
+      ctx.fillText(nodSub, 0, h * 0.75);
       ctx.font = 'bold 22px Arial, sans-serif';
       ctx.fillStyle = '#ffd9a0';
       ctx.fillText('BIG BUCKET · 120 g', 0, h * 0.86);
@@ -703,11 +709,21 @@ export function buildNoodles() {
     ctx.stroke();
     ctx.fillStyle = '#c8202e';
     ctx.textAlign = 'center';
-    ctx.font = '900 78px "PingFang SC", "Microsoft YaHei", "Arial Black", sans-serif';
-    ctx.fillText('深夜泡面', w / 2, h / 2 - 6);
-    ctx.fillStyle = '#555';
-    ctx.font = 'bold 30px Arial, sans-serif';
-    ctx.fillText('PEEL HERE ▸ 掀开即食', w / 2, h / 2 + 54);
+    if (IS_EN) {
+      fitFont(ctx, 'MIDNIGHT', 78, '900', sansFont, 372);
+      ctx.fillText('MIDNIGHT', w / 2, h / 2 - 14);
+      fitFont(ctx, 'NOODLES', 78, '900', sansFont, 372);
+      ctx.fillText('NOODLES', w / 2, h / 2 + 58);
+      ctx.fillStyle = '#555';
+      fitFont(ctx, 'PEEL HERE ▸ READY TO EAT', 26, 'bold', sansFont, 392);
+      ctx.fillText('PEEL HERE ▸ READY TO EAT', w / 2, h / 2 + 124);
+    } else {
+      ctx.font = '900 78px "PingFang SC", "Microsoft YaHei", "Arial Black", sans-serif';
+      ctx.fillText('深夜泡面', w / 2, h / 2 - 6);
+      ctx.fillStyle = '#555';
+      ctx.font = 'bold 30px Arial, sans-serif';
+      ctx.fillText('PEEL HERE ▸ 掀开即食', w / 2, h / 2 + 54);
+    }
   });
   const foilTop = std({ map: lidTex, metalness: 0.85, roughness: 0.28, envMapIntensity: 1.3, side: THREE.DoubleSide });
   // remaining flat portion (about 60% of the lid)

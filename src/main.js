@@ -9,12 +9,16 @@ import { UI } from './ui.js';
 import { GameAudio } from './audio.js';
 import { GiftWarmer } from './prewarm.js';
 import { GiftPreview } from './preview.js';
+import { t, applyStaticI18n } from './i18n.js';
+
+// Swap the static Chinese copy for English before the UI caches any elements.
+applyStaticI18n();
 
 const canvas = document.getElementById('stage');
 const ui = new UI();
 const audio = new GameAudio();
 
-ui.setLoading(0.03, '点亮圣诞彩灯…');
+ui.setLoading(0.03, t('点亮圣诞彩灯…', 'Lighting up the Christmas lights…'));
 
 let renderer;
 try {
@@ -27,7 +31,7 @@ try {
   });
 } catch (err) {
   console.error('[boot] WebGL unavailable', err);
-  ui.setLoading(0, '当前浏览器不支持 WebGL，请更换浏览器或开启硬件加速。');
+  ui.setLoading(0, t('当前浏览器不支持 WebGL，请更换浏览器或开启硬件加速。', 'WebGL isn’t available in this browser — try another browser or enable hardware acceleration.'));
   throw err;
 }
 
@@ -35,10 +39,10 @@ let stage = null;
 let game = null;
 
 const LINES = [
-  [0.0, '点亮圣诞彩灯…'],
-  [0.3, '铺开丝绒桌布…'],
-  [0.55, '擦亮圣诞挂饰…'],
-  [0.82, '系好最后一根丝带…'],
+  [0.0, t('点亮圣诞彩灯…', 'Lighting up the Christmas lights…')],
+  [0.3, t('铺开丝绒桌布…', 'Spreading the velvet tablecloth…')],
+  [0.55, t('擦亮圣诞挂饰…', 'Polishing the ornaments…')],
+  [0.82, t('系好最后一根丝带…', 'Tying the last ribbon…')],
 ];
 
 loadAssets(renderer, (p) => {
@@ -80,7 +84,7 @@ loadAssets(renderer, (p) => {
     stage.render();
     requestAnimationFrame(() => {
       stage.render();
-      ui.setLoading(1, '圣诞快乐');
+      ui.setLoading(1, t('圣诞快乐', 'Merry Christmas'));
       ui.hideLoading();
       startLoop();
       warmer.start(() => game.state === 'title' || game.state === 'summary');
@@ -88,7 +92,7 @@ loadAssets(renderer, (p) => {
   })
   .catch((err) => {
     console.error('[boot] asset load failed', err);
-    ui.setLoading(0, '资源加载失败，请检查网络后刷新重试。');
+    ui.setLoading(0, t('资源加载失败，请检查网络后刷新重试。', 'Couldn’t load the assets — check your connection and refresh.'));
   });
 
 /* ------------------------------------------------------------------ input */

@@ -66,11 +66,11 @@ export const RIBBON_STYLES = {
 // so every gift — including hidden ones — is guaranteed within a full round. `total` is only
 // left for the legacy rollGift helper below.
 export const TIERS = [
-  { key: 'N', level: 1, tag: 'N', label: '普通', total: 25, points: 50, color: '#c3d0cc' },
-  { key: 'R', level: 2, tag: 'R', label: '稀有', total: 20, points: 120, color: '#6db5ff' },
-  { key: 'SR', level: 3, tag: 'SR', label: '史诗', total: 20, points: 260, color: '#c08bff' },
-  { key: 'SSR', level: 4, tag: 'SSR', label: '传说', total: 20, points: 560, color: '#ffce63' },
-  { key: 'HIDDEN', level: 5, tag: '隐藏', label: '彩蛋', total: 15, points: 1000, color: '#ff86d9' },
+  { key: 'N', level: 1, tag: 'N', label: '普通', enTag: 'N', enLabel: 'Common', total: 25, points: 50, color: '#c3d0cc' },
+  { key: 'R', level: 2, tag: 'R', label: '稀有', enTag: 'R', enLabel: 'Rare', total: 20, points: 120, color: '#6db5ff' },
+  { key: 'SR', level: 3, tag: 'SR', label: '史诗', enTag: 'SR', enLabel: 'Epic', total: 20, points: 260, color: '#c08bff' },
+  { key: 'SSR', level: 4, tag: 'SSR', label: '传说', enTag: 'SSR', enLabel: 'Legendary', total: 20, points: 560, color: '#ffce63' },
+  { key: 'HIDDEN', level: 5, tag: '隐藏', label: '彩蛋', enTag: 'HIDDEN', enLabel: 'Easter Egg', total: 15, points: 1000, color: '#ff86d9' },
 ];
 
 export const TIER_BY_KEY = Object.fromEntries(TIERS.map((t) => [t.key, t]));
@@ -145,6 +145,65 @@ const GIFT_ROWS = {
   ],
 };
 
+// English gift descriptions, keyed by gift id (the Chinese copy lives in GIFT_ROWS above).
+const GIFT_DESC_EN = {
+  cola: 'The happy juice has arrived — never a bad pull.',
+  sweetpotato: 'The best ten yuan you can spend on a winter night.',
+  stocking: 'The other one is almost certainly still in the laundry.',
+  coal: 'Your slacking log has been synced. Here’s some coal to warm your hands.',
+  tape: 'Left over from wrapping everyone else’s gifts — enjoy.',
+  air: 'The lightest, greenest Christmas gift there is.',
+  noodles: 'Your most loyal companion at 2 a.m.',
+  cable: 'Your phone is at 3% — good luck untangling it first.',
+  apple: 'The safest traditional pick of the night.',
+  clog: 'Not the prettiest, but honestly? Very comfy.',
+  tissue: 'Handy for colds and for emotional damage alike.',
+  pencil: 'Good for two more lines — don’t waste it.',
+  gingerbread: 'A little burnt, but the chocolate chips are sweet.',
+  cracker: 'Two people pull; out comes a paper crown and an awkward silence.',
+  tangle: 'It definitely wasn’t like this when you packed it away last year.',
+  mug: 'Printed with the boss’s favorite platitudes — even water tastes like overtime.',
+  battery: 'The last one from the remote — always one bar short.',
+  ticket: 'Before you scratch it, you’re one card away from riches.',
+  mitten: 'The other one may be on a snowman’s hand somewhere.',
+  carton: 'It rattles when you shake it — because there’s really nothing inside.',
+  chopsticks: 'Every pair splits with one splintered stick. Every time.',
+  snowman: 'It’s already sweating and winter hasn’t even started.',
+  toothpaste: 'Middle-squeezers and end-squeezers can never be together.',
+  chips: 'Net weight: chips 30 g, nitrogen 100 g.',
+  remote: 'You’ve tried every button. The TV remains unmoved.',
+  topper: 'Hanging crooked, but nobody dares climb up to fix it.',
+  thermos: 'The first step into middle age starts with this cup.',
+  headphones: 'One tap silences the world — pure focus.',
+  keyboard: 'Typing feel maxed out, efficiency +20%.',
+  handheld: 'Just one round, I promise. Really.',
+  latte: 'The standard winter-night ambiance accessory.',
+  plush: 'Resale prices are wild out there — here it drops straight out.',
+  drone: 'Three minutes of flight, two hours of searching for it.',
+  boombox: 'Hit play and the whole street becomes your living room.',
+  perfume: 'Pine needles up top, mulled wine in the middle, a racing heart at the base.',
+  vr: 'Put it on and forget what day of the week it is.',
+  telescope: 'Point it at the moon; you spot the cat across the street.',
+  phone: 'Perfect timing for a year-end upgrade.',
+  macbook: 'Productivity: maxed out.',
+  leica: 'Straight-out-of-camera German tones — a likes magnet.',
+  ps5: 'Don’t call me to go out tonight.',
+  gpu: 'Run local models and 4K ray tracing to your heart’s content.',
+  codexcard: 'Tokens are just numbers now — code all night without watching the meter.',
+  claudecard: 'Unlimited chats, unlimited thinking — it’ll only gently tell you to sleep early.',
+  geminicard: 'Ask in text, image, audio or video — there’s never just one answer.',
+  grokcard: 'Unlimited snark, real-time surfing, never offline.',
+  steamcard: '3,000 games in the library — and you’ll still only play those 3.',
+  blackcard: 'Swipe and board. Mileage anxiety is a thing of the past.',
+  rolex: 'Buy once, settle forever — your wrist instantly feels heavier.',
+  cybertruck: 'The cyber pickup rolls into Christmas night.',
+  goldbar: 'Anything can crash — this one stays solid.',
+  diamond: 'Carbon’s finest arrangement yet. Admire it — don’t ask the price.',
+  starship: '2026’s priciest metal: a fully reusable stainless-steel spacecraft.',
+  wallet: 'Your early-retirement notice. Guard that seed phrase.',
+  goldenpoop: 'You hit the ultimate secret! A whole year of luck, saved up for this warm little pile.',
+};
+
 export const GIFTS = Object.entries(GIFT_ROWS).flatMap(([tierKey, rows]) => {
   const tier = TIER_BY_KEY[tierKey];
   return rows.map(([id, name, en, glow, desc, extra = {}]) => ({
@@ -153,6 +212,7 @@ export const GIFTS = Object.entries(GIFT_ROWS).flatMap(([tierKey, rows]) => {
     en,
     glow,
     desc,
+    descEn: GIFT_DESC_EN[id] || '',
     tier: tierKey,
     rarity: tier.level,
     points: tier.points,

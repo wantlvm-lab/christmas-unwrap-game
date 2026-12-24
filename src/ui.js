@@ -1,5 +1,6 @@
 // DOM HUD / overlay controller. All element lookups happen once here.
 import { GIFTS, TIERS } from './data.js';
+import { t, giftText, tierText } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -197,7 +198,7 @@ export class UI {
 
   setSoundMuted(muted) {
     this.el.soundIcon.setAttribute('href', muted ? '#i-sound-off' : '#i-sound-on');
-    this.el.btnSound.setAttribute('aria-label', muted ? '打开声音' : '关闭声音');
+    this.el.btnSound.setAttribute('aria-label', muted ? t('打开声音', 'Unmute sound') : t('关闭声音', 'Mute sound'));
     this.el.btnSound.classList.toggle('is-muted', muted);
   }
 
@@ -297,24 +298,40 @@ export class UI {
   showReward(data) {
     const { gift, index, points, speedBonus } = data;
     const tier = TIERS.find((t) => t.key === gift.tier) || TIERS[0];
+    const tt = tierText(tier);
+    const gt = giftText(gift);
     let stars = '';
     for (let i = 0; i < 5; i++) {
       stars += `<svg viewBox="0 0 24 24" aria-hidden="true" class="${i < gift.rarity ? 'is-lit' : ''}"><use href="#i-star"></use></svg>`;
     }
     this.el.rewardStars.innerHTML = stars;
-    if (this.el.rewardTierTag) this.el.rewardTierTag.textContent = tier.tag;
-    if (this.el.rewardTierLabel) this.el.rewardTierLabel.textContent = data.rarityLabel || tier.label;
+    if (this.el.rewardTierTag) this.el.rewardTierTag.textContent = tt.tag;
+    if (this.el.rewardTierLabel) this.el.rewardTierLabel.textContent = tt.label;
     this.el.reward.dataset.tier = tier.key;
-    const w = nameWeight(gift.name);
+    const w = nameWeight(gt.name);
     this.el.rewardName.classList.toggle('is-long', w > 8.3 && w <= 10.6);
     this.el.rewardName.classList.toggle('is-xlong', w > 10.6);
-    this.el.rewardKicker.textContent = `拆出惊喜 · 第 ${index + 1} 份`;
-    this.el.rewardName.textContent = gift.name;
-    this.el.rewardEn.textContent = gift.en;
-    this.el.rewardDesc.textContent = gift.desc;
+    this.el.rewardKicker.textContent = t(`拆出惊喜 · 第 ${index + 1} 份`, `Surprise Unwrapped · No. ${index + 1}`);
+    this.el.rewardName.textContent = gt.name;
+    this.el.rewardEn.textContent = gt.sub;
+    this.el.rewardDesc.textContent = gt.desc;
     this.el.rewardGain.textContent = `+${points + speedBonus}`;
-    this.el.rewardBreakdown.textContent = `礼物 ${points} · 速度 ${speedBonus}`;
+    this.el.rewardBreakdown.textContent = t(`礼物 ${points} · 速度 ${speedBonus}`, `Gift ${points} · Speed ${speedBonus}`);
     this.el.reward.classList.add('is-on');
+    this.fitRewardName();
+  }
+
+  /* The weight estimate is tuned for CJK glyphs; Latin serif capitals run wider, so step down when the real line overflows. */
+  fitRewardName() {
+    const el = this.el.rewardName;
+    const over = () => el.scrollWidth > el.clientWidth + 1;
+    if (el.classList.contains('is-xlong') || !over()) return;
+    if (!el.classList.contains('is-long')) {
+      el.classList.add('is-long');
+      if (!over()) return;
+    }
+    el.classList.remove('is-long');
+    el.classList.add('is-xlong');
   }
 
   hideReward(instant = false) {
@@ -339,8 +356,11 @@ export class UI {
       speedPoints,
     } = data;
     this.el.summaryKicker.textContent = opened > 0 ? 'Merry Christmas' : 'Time’s Up';
-    this.el.summaryTitle.textContent = hiddenCount > 0 ? '欧皇附体！' : opened >= 6 ? '满载而归！' : opened > 0 ? '圣诞快乐！' : '时间到！';
-    this.el.summarySub.textContent =
+    this.el.summaryTitle.textContent = t(
+      hiddenCount > 0 ? '欧皇附体！' : opened >= 6 ? '满载而归！' : opened > 0 ? '圣诞快乐！' : '时间到！',
+      hiddenCount > 0 ? 'Born Lucky!' : opened >= 6 ? 'What a Haul!' : opened > 0 ? 'Merry Christmas!' : 'Time’s Up!',
+    );
+    const subZh =
       opened > 0
         ? hiddenCount > 0
           ? `60 秒拆开 ${opened} 份礼物，居然触发了 ${hiddenCount} 件隐藏款彩蛋！`
@@ -348,23 +368,33 @@ export class UI {
             ? `60 秒一共拆开 ${opened} 份礼物，其中 ${legendaryCount} 件传说级大货！`
             : `60 秒一共拆开 ${opened} 份圣诞礼物，手速真不错！`
         : '时间到啦，这一轮还没拆开礼物，再试一次吧。';
+    const subEn =
+      opened > 0
+        ? hiddenCount > 0
+          ? `Unwrapped ${opened} gifts in 60 seconds — and hit ${hiddenCount} hidden Easter egg${hiddenCount > 1 ? 's' : ''}!`
+          : legendaryCount > 0
+            ? `Unwrapped ${opened} gifts in 60 seconds — including ${legendaryCount} legendary haul${legendaryCount > 1 ? 's' : ''}!`
+            : `${opened} gift${opened > 1 ? 's' : ''} unwrapped in 60 seconds — speedy fingers!`
+        : 'Time’s up! No gifts unwrapped this round — give it another go.';
+    this.el.summarySub.textContent = t(subZh, subEn);
     this.el.summaryScore.textContent = String(score);
-    this.el.summaryBest.textContent = isNewBest ? `新纪录！最佳 ${best}` : `最佳纪录 ${best}`;
+    this.el.summaryBest.textContent = isNewBest ? t(`新纪录！最佳 ${best}`, `New best! ${best}`) : t(`最佳纪录 ${best}`, `Best ${best}`);
     this.el.summaryBest.classList.toggle('is-new', !!isNewBest);
-    this.el.sumOpened.textContent = `${opened} 份`;
+    this.el.sumOpened.textContent = t(`${opened} 份`, String(opened));
     this.el.sumGifts.textContent = `+${giftPoints}`;
     this.el.sumSpeed.textContent = `+${speedPoints}`;
-    if (this.el.sumRare) this.el.sumRare.textContent = `${legendaryCount} 件`;
+    if (this.el.sumRare) this.el.sumRare.textContent = t(`${legendaryCount} 件`, String(legendaryCount));
     if (this.el.sumTiers) {
       if (rarityCounts) {
         const order = ['HIDDEN', 'SSR', 'SR', 'R', 'N'];
         const chips = [];
         for (const key of order) {
-          const t = TIERS.find((x) => x.key === key);
-          const n = rarityCounts[t.level] || 0;
+          const tier = TIERS.find((x) => x.key === key);
+          const n = rarityCounts[tier.level] || 0;
           // Normal tier only shown when nothing better dropped or it's the only content
           if (!n || (key === 'N' && (rarityCounts[2] || rarityCounts[3] || rarityCounts[4] || rarityCounts[5]))) continue;
-          chips.push(`<span class="tier-chip tier-chip--${t.key}">${t.key === 'HIDDEN' ? '隐藏' : t.tag} · ${t.label} ×${n}</span>`);
+          const tt = tierText(tier);
+          chips.push(`<span class="tier-chip tier-chip--${tier.key}">${esc(tt.tag)} · ${esc(tt.label)} ×${n}</span>`);
         }
         this.el.sumTiers.innerHTML = chips.join('');
         this.el.sumTiers.classList.toggle('is-on', chips.length > 0);
@@ -432,24 +462,29 @@ export class UI {
     const order = TIERS.slice().reverse();
     const parts = [];
     for (const tier of order) {
+      const tt = tierText(tier);
       const gifts = GIFTS.filter((g) => g.tier === tier.key);
       const ownedInTier = gifts.filter((g) => (col[g.id] | 0) > 0).length;
       const cards = gifts.map((g) => {
         const n = col[g.id] | 0;
         const got = n > 0;
+        const name = giftText(g).name;
+        const aria = got
+          ? t(`${g.name}，已拥有 ${n} 件，点击查看 3D 模型`, `${g.en}, owned ×${n} — open 3D preview`)
+          : t(`未获得，${tier.label}礼物`, `Locked, ${tt.label} gift`);
         return (
           `<article class="col-card ${got ? 'is-owned' : 'is-locked'}" data-tier="${tier.key}" data-id="${esc(g.id)}"` +
           (got ? ' role="button" tabindex="0"' : '') +
-          ` aria-label="${got ? `${esc(g.name)}，已拥有 ${n} 件，点击查看 3D 模型` : `未获得，${esc(tier.label)}礼物`}">` +
+          ` aria-label="${esc(aria)}">` +
           '<div class="col-card__art">' +
           `<img src="assets/thumbs/${esc(g.id)}.webp" alt="" loading="lazy" decoding="async" draggable="false" />` +
           (got ? '<span class="col-card__zoom" aria-hidden="true">3D</span>' : '') +
           '</div>' +
           '<div class="col-card__meta">' +
-          `<span class="col-card__name">${got ? esc(g.name) : '？？？'}</span>` +
+          `<span class="col-card__name">${got ? esc(name) : t('？？？', '???')}</span>` +
           '<span class="col-card__foot">' +
-          `<span class="tier-chip tier-chip--${tier.key}">${esc(tier.tag)}</span>` +
-          `<span class="col-card__count">${got ? `×${n}` : '未获得'}</span>` +
+          `<span class="tier-chip tier-chip--${tier.key}">${esc(tt.tag)}</span>` +
+          `<span class="col-card__count">${got ? `×${n}` : t('未获得', 'Locked')}</span>` +
           '</span>' +
           '</div>' +
           '</article>'
@@ -458,7 +493,7 @@ export class UI {
       parts.push(
         `<section class="col-group" data-tier="${tier.key}">` +
           '<div class="col-group__head">' +
-          `<span class="tier-chip tier-chip--${tier.key}">${esc(tier.tag)} · ${esc(tier.label)}</span>` +
+          `<span class="tier-chip tier-chip--${tier.key}">${esc(tt.tag)} · ${esc(tt.label)}</span>` +
           `<span class="col-group__count">${ownedInTier} / ${gifts.length}</span>` +
           '</div>' +
           `<div class="col-group__grid">${cards.join('')}</div>` +
@@ -508,18 +543,20 @@ export class UI {
         card.classList.add('is-shake');
         setTimeout(() => card.classList.remove('is-shake'), 420);
       }
-      this.toast('还没拆到这件礼物，先去拆一轮吧');
+      this.toast(t('还没拆到这件礼物，先去拆一轮吧', 'You haven’t unwrapped this gift yet — play a round first!'));
       return false;
     }
-    const tier = TIERS.find((t) => t.key === gift.tier) || TIERS[0];
+    const tier = TIERS.find((x) => x.key === gift.tier) || TIERS[0];
+    const tt = tierText(tier);
+    const gt = giftText(gift);
     el.dataset.tier = tier.key;
     el.dataset.id = gift.id;
     this.el.detailChip.className = `tier-chip tier-chip--${tier.key}`;
-    this.el.detailChip.textContent = tier.tag;
-    this.el.detailLabel.textContent = `${tier.label}礼物`;
-    this.el.detailName.textContent = gift.name;
-    this.el.detailEn.textContent = gift.en || '';
-    this.el.detailDesc.textContent = gift.desc || '';
+    this.el.detailChip.textContent = tt.tag;
+    this.el.detailLabel.textContent = t(`${tier.label}礼物`, `${tt.label} gift`);
+    this.el.detailName.textContent = gt.name;
+    this.el.detailEn.textContent = gt.sub || '';
+    this.el.detailDesc.textContent = gt.desc || '';
     this.el.detailCount.textContent = `×${n}`;
     this.el.detailPoints.textContent = String(gift.points ?? 0);
     this._detailId = gift.id;
