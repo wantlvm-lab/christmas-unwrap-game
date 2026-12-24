@@ -14,6 +14,33 @@ import { buildApple, buildCoal, buildLeica, buildSweetPotato } from './hd.js';
 import { buildHandheld, buildHeadphones, buildKeyboard, buildLatte, buildPlush } from './rare.js';
 import { buildGPU, buildMacBook, buildPhone, buildPS5 } from './epic.js';
 import { buildCybertruck, buildGoldBar, buildRolex } from './legendary.js';
+import { buildDiamond } from './diamond.js';
+import {
+  buildBattery,
+  buildCarton,
+  buildChips,
+  buildChopsticks,
+  buildCracker,
+  buildGingerbread,
+  buildMitten,
+  buildMug,
+  buildRemote,
+  buildSnowman,
+  buildTangle,
+  buildThermos,
+  buildTicket,
+  buildTopper,
+  buildToothpaste,
+} from './common_more.js';
+import { buildBoombox, buildDrone, buildPerfume, buildTelescope, buildVR } from './rare_more.js';
+import {
+  buildBlackCard,
+  buildClaudeCard,
+  buildCodexCard,
+  buildGeminiCard,
+  buildGrokCard,
+  buildSteamCard,
+} from './epic_cards.js';
 import { buildGoldenPoop, buildStarship, buildWallet } from './hidden.js';
 
 export const BUILDERS = {
@@ -30,22 +57,49 @@ export const BUILDERS = {
   clog: buildClog,
   tissue: buildTissue,
   pencil: buildPencil,
+  gingerbread: buildGingerbread,
+  cracker: buildCracker,
+  tangle: buildTangle,
+  mug: buildMug,
+  battery: buildBattery,
+  ticket: buildTicket,
+  mitten: buildMitten,
+  carton: buildCarton,
+  chopsticks: buildChopsticks,
+  snowman: buildSnowman,
+  toothpaste: buildToothpaste,
+  chips: buildChips,
+  remote: buildRemote,
+  topper: buildTopper,
+  thermos: buildThermos,
   // R · 稀有
   headphones: buildHeadphones,
   keyboard: buildKeyboard,
   handheld: buildHandheld,
   latte: buildLatte,
   plush: buildPlush,
+  drone: buildDrone,
+  boombox: buildBoombox,
+  perfume: buildPerfume,
+  vr: buildVR,
+  telescope: buildTelescope,
   // SR · 史诗
   phone: buildPhone,
   macbook: buildMacBook,
   leica: buildLeica,
   ps5: buildPS5,
   gpu: buildGPU,
+  codexcard: buildCodexCard,
+  claudecard: buildClaudeCard,
+  geminicard: buildGeminiCard,
+  grokcard: buildGrokCard,
+  steamcard: buildSteamCard,
+  blackcard: buildBlackCard,
   // SSR · 传说
   rolex: buildRolex,
   cybertruck: buildCybertruck,
   goldbar: buildGoldBar,
+  diamond: buildDiamond,
   // HIDDEN · 隐藏款
   starship: buildStarship,
   wallet: buildWallet,

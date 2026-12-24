@@ -15,6 +15,7 @@ const GIFT_MODELS = {
   coal: 'assets/gifts/coal/rock_07_1k.gltf',
   starshipShip: 'assets/gifts/starship/starship-v3-ship.glb',
   cybertruck: 'assets/gifts/cybertruck/cybertruck.glb',
+  diamond: 'assets/gifts/diamond/diamond.glb',
 };
 
 export function loadAssets(renderer, onProgress) {
@@ -117,7 +118,7 @@ export function loadAssets(renderer, onProgress) {
     ),
   ).then((entries) => Object.fromEntries(entries));
 
-  // HD gift models (Poly Haven scans)
+  // gift models (Poly Haven scans, Cyberpunk-style free assets, Grab3D CC0 gem)
   jobs.gifts = Promise.all(
     Object.entries(GIFT_MODELS).map(([key, url]) => loadGltf(url).then((scene) => [key, scene])),
   ).then((entries) => Object.fromEntries(entries));

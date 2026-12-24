@@ -62,7 +62,7 @@ export const RIBBON_STYLES = {
 };
 
 // Rarity tiers. `total` was the tier's original share of the weighted draw (%) — sums to 100.
-// Rounds now use a shuffled bag (createGiftBag): all 28 gifts appear exactly once per round,
+// Rounds now use a shuffled bag (createGiftBag): all 55 gifts appear exactly once per round,
 // so every gift — including hidden ones — is guaranteed within a full round. `total` is only
 // left for the legacy rollGift helper below.
 export const TIERS = [
@@ -91,6 +91,21 @@ const GIFT_ROWS = {
     ['clog', '单只荧光绿洞洞鞋', 'Single Neon Clog', '#7dff3a', '丑是丑了点，但确实舒服。', { aura: 0.58 }],
     ['tissue', '快见底的抽纸盒', 'Almost-Empty Tissue Box', '#cfe0ff', '感冒和破防的时候都用得上。', { aura: 0.62 }],
     ['pencil', '只剩 2 厘米的铅笔', 'The Last 2 cm Pencil', '#ffd24a', '还能再写两行，别浪费。', { aura: 0.48 }],
+    ['gingerbread', '姜饼人', 'Gingerbread Man', '#ffb066', '烤得有点焦，但巧克力豆是甜的。'],
+    ['cracker', '圣诞拉炮', 'Christmas Cracker', '#ff5a5a', '两个人一拉，里面是一顶纸王冠和一声尴尬的沉默。', { aura: 0.64 }],
+    ['tangle', '缠成一团的彩灯', 'Tangled Fairy Lights', '#ffb84a', '去年收起来的时候明明不是这样的。', { aura: 0.62 }],
+    ['mug', '世界最好老板马克杯', "World's Best Boss Mug", '#ffe0b0', '印着老板最爱的鸡汤，连喝水都带着班味。'],
+    ['battery', '一节没电的 5 号电池', 'Dead AA Battery', '#ff8a4a', '遥控器里最后那节，永远差它一格。', { aura: 0.46 }],
+    ['ticket', '谢谢惠顾刮刮乐', 'Thanks-for-Playing Scratch Card', '#ffd166', '刮开之前，你离暴富只差这一张。', { aura: 0.56 }],
+    ['mitten', '落单的毛线手套', 'The Lonely Mitten', '#ff6b6b', '另一只可能正在某个雪人手上。', { aura: 0.5 }],
+    ['carton', '空快递纸箱', 'Empty Shipping Box', '#d9b38c', '摇起来哐当响——因为真的什么都没有。', { aura: 0.62 }],
+    ['chopsticks', '食堂的一次性筷子', 'Disposable Chopsticks', '#ffd9a0', '掰开的时候，永远有一根是劈的。', { aura: 0.56 }],
+    ['snowman', '快化掉的雪人', 'Melting Snowman', '#bfe6ff', '冬至还没到，它已经开始流汗了。', { aura: 0.56 }],
+    ['toothpaste', '挤到变形的牙膏', 'Squeezed-Out Toothpaste', '#9fe8ff', '从中间挤的人，和从尾巴挤的人，注定走不到一起。', { aura: 0.6 }],
+    ['chips', '大半袋空气的薯片', 'Mostly Air, Some Chips', '#ffd24a', '净含量：薯片 30 克，氮气 100 克。', { aura: 0.62 }],
+    ['remote', '没电的遥控器', 'The Dead Remote', '#8fa8ff', '所有按键都试过了，电视依然无动于衷。', { aura: 0.5 }],
+    ['topper', '歪掉的树顶星', 'The Crooked Tree Star', '#ffd76a', '挂歪了，但没人敢爬上去扶正。', { aura: 0.5 }],
+    ['thermos', '泡着枸杞的保温杯', 'Goji Berry Thermos', '#ffb46b', '中年人的第一步，从这杯开始。', { aura: 0.5 }],
   ],
   R: [
     ['headphones', '头戴式金属降噪耳机', 'Metallic ANC Headphones', '#9fd8ff', '一键屏蔽世界，专注干活。', { aura: 0.62 }],
@@ -98,6 +113,11 @@ const GIFT_ROWS = {
     ['handheld', '红蓝掌机', 'Red & Blue Handheld', '#6f9dff', '就玩一局，真就一局。', { aura: 0.66 }],
     ['latte', '圣诞限定热拿铁', 'Festive Hot Latte', '#ffb37a', '冬夜标准氛围配件。'],
     ['plush', '圣诞限量盲盒公仔', 'Christmas Blind-Box Figure', '#ff8fa3', '外面溢价买不到，这里直接出。'],
+    ['drone', '迷你航拍无人机', 'Mini Camera Drone', '#7fd8ff', '起飞三分钟，找它两小时。', { aura: 0.66 }],
+    ['boombox', '复古手提音响', 'Retro Boombox', '#ff8a5a', '按下播放键，整条街都是你的客厅。', { aura: 0.76 }],
+    ['perfume', '圣诞限定香水', 'Festive Eau de Parfum', '#ffb3d1', '前调松针，中调热红酒，尾调是心跳。', { aura: 0.5 }],
+    ['vr', '沉浸式 VR 头显', 'Immersive VR Headset', '#7fe0ff', '一戴上就分不清今天是星期几。', { aura: 0.68 }],
+    ['telescope', '入门天文望远镜', 'Starter Telescope', '#8fb8ff', '对准月亮，结果先看到对面楼的猫。', { aura: 0.72 }],
   ],
   SR: [
     ['phone', '钛金属旗舰手机', 'Titanium Flagship Phone', '#8fd0ff', '刚好年底换新机。', { aura: 0.52 }],
@@ -105,11 +125,18 @@ const GIFT_ROWS = {
     ['leica', '徕卡复古旁轴相机', 'Leica Vintage Rangefinder', '#ffe2b0', '德味直出，朋友圈点赞收割机。', { aura: 0.6, fx: 'flash' }],
     ['ps5', 'PS5 游戏主机', 'PS5 Console', '#6fd6ff', '今晚别叫我出门。', { aura: 0.64 }],
     ['gpu', 'RTX 5090 旗舰显卡', 'RTX 5090 Flagship GPU', '#7dff9a', '本地跑模型和 4K 光追随便造。', { aura: 0.72 }],
+    ['codexcard', 'Codex 无限使用卡', 'Codex Unlimited Pass', '#2ee6a6', '从此 token 只是数字，通宵写代码也不用心疼额度。', { aura: 0.62 }],
+    ['claudecard', 'Claude 无限使用卡', 'Claude Unlimited Pass', '#ff9a6b', '无限对话、无限思考，它只会温柔地提醒你早点睡。', { aura: 0.62 }],
+    ['geminicard', 'Gemini 无限使用卡', 'Gemini Unlimited Pass', '#8ab4ff', '图文音视频随便问，它的回答永远不止一种。', { aura: 0.62 }],
+    ['grokcard', 'Grok 无限使用卡', 'Grok Unlimited Pass', '#e8ecf5', '毒舌不限量，实时冲浪永不断线。', { aura: 0.62 }],
+    ['steamcard', 'Steam 全游戏库畅玩卡', 'Steam Full Library Pass', '#4aa8ff', '库里 3000 款游戏，从此只玩那 3 款。', { aura: 0.68 }],
+    ['blackcard', '全球头等舱无限飞黑卡', 'Global First-Class Black Card', '#ffd27a', '刷卡即登机，里程焦虑从此与你无关。', { aura: 0.66 }],
   ],
   SSR: [
     ['rolex', '劳力士绿水鬼', 'Rolex "Hulk" Submariner', '#ffd76a', '一劳永逸，手腕瞬间沉了二两。', { aura: 0.54 }],
     ['cybertruck', '特斯拉 Cybertruck', 'Tesla Cybertruck', '#d9e6f2', '赛博皮卡开进圣诞夜。', { aura: 0.78 }],
     ['goldbar', '1 公斤 999.9 足金金条', '1 kg 999.9 Fine Gold Bar', '#ffd76a', '什么都可能跌，但这块很稳。', { aura: 0.56 }],
+    ['diamond', '10 克拉无瑕钻石', '10-Carat Flawless Diamond', '#bfe8ff', '碳元素最努力的一次排列组合，建议只看，别问价。', { aura: 0.6 }],
   ],
   HIDDEN: [
     ['starship', 'SpaceX 星舰飞船', 'SpaceX Starship', '#6fb8ff', '2026 年度最贵金属，不锈钢飞船本体，可完整复用。', { aura: 0.72 }],
@@ -159,7 +186,7 @@ export function rollGift(rng = Math.random, lastId = null) {
 /**
  * A fresh "gift bag" containing every gift exactly once (shuffled).
  * Drawing from the bag without replacement guarantees a round never repeats a gift
- * until all 28 have been opened. The first draw of a new round avoids repeating the
+ * until all 55 have been opened. The first draw of a new round avoids repeating the
  * very last gift of the previous round.
  */
 export function createGiftBag(rng = Math.random, avoidFirstId = null) {

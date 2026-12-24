@@ -1,6 +1,6 @@
 # Credits & Licenses
 
-本项目中的礼盒、缎带、飞屑以及 28 件礼物里的 22 件由代码程序化生成（含重新制作的劳力士绿水鬼、PS5、打死结的数据线、只剩 2 厘米的铅笔等）；4 件礼物使用 Poly Haven 的 CC0 扫描模型；赛博皮卡与星舰飞船（仅二级飞船本体）使用 CC BY 4.0 的现成 GLB 模型。其余贴图、HDRI 与字体为第三方免费素材，来源与授权如下。
+本项目中的礼盒、缎带、飞屑以及 55 件礼物里的 48 件由代码程序化生成（含重新制作的劳力士绿水鬼、PS5、打死结的数据线、只剩 2 厘米的铅笔、6 张无限使用卡 / 头等舱黑卡，以及新增的 15 件普通款与 5 件稀有款等）；4 件礼物使用 Poly Haven 的 CC0 扫描模型；10 克拉无瑕钻石使用 Grab3D 的 CC0 宝石模型；赛博皮卡与星舰飞船（仅二级飞船本体）使用 CC BY 4.0 的现成 GLB 模型。其余贴图、HDRI 与字体为第三方免费素材，来源与授权如下。
 
 ## 3D 模型（Poly Haven，CC0）
 
@@ -12,6 +12,14 @@
 | `public/assets/gifts/camera/*` | Camera 01 (1K) | 徕卡复古旁轴相机（SR） | [Poly Haven](https://polyhaven.com/a/camera_01) | CC0 |
 
 以上模型均直接下载自 Poly Haven（1K glTF），未改动网格；为了减小首屏体积，18 张贴图在下载后统一由 1024 压缩到 512 × 512 JPEG（文件名仍保留 `_1k` 后缀），运行时只做缩放与摆位。
+
+## 3D 模型（Grab3D，CC0）
+
+| 文件 | 素材 | 用在哪里 | 来源 | 授权 |
+| --- | --- | --- | --- | --- |
+| `public/assets/gifts/diamond/diamond.glb`（附 `LICENSE.txt`） | Fantasy Diamond | 10 克拉无瑕钻石（SSR） | [Grab3D](https://grab3d.com/models/props/fantasy-diamond/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+**10 克拉无瑕钻石（`diamond.glb`）**：Grab3D 的 “Fantasy Diamond”（CC0 1.0，原包 `LICENSE.txt` 一并放在同目录）。glTF 共 1262 个三角面，包含宝石（圆形明亮式切工 57 个切面，腰围直径约 10 cm，默认使用 glTF 透射 + IOR 2.4 材质）与金色边饰两个网格；模型由 Blender 脚本程序化建模，未使用生成式 AI 直接生成几何或贴图（Grab3D 官方 AI 披露）。本项目在 `src/gifts/diamond.js` 中只保留宝石网格、丢弃金色边饰，运行时把材质替换为自建的冰蓝高透 + 虹彩材质（离线时退回代码生成的 16 边明亮式 lathe）；黑漆展台、红丝绒垫、铭牌、光晕与粒子均为代码生成。文件本身未作修改。
 
 ## 3D 模型（CC BY 4.0）
 
@@ -32,7 +40,7 @@
 
 ### 展柜缩略图
 
-`public/assets/thumbs/*.webp`（28 张，480 × 360，平均约 8 KB）由本项目用游戏内同一套礼物模型与揭晓灯光在本地渲染、裁切后生成，不含任何额外第三方素材。
+`public/assets/thumbs/*.webp`（55 张，480 × 360，平均约 8 KB）由本项目用游戏内同一套礼物模型与揭晓灯光在本地渲染、裁切后生成，不含任何额外第三方素材。
 
 ## HDRI
 
