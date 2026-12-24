@@ -40,7 +40,6 @@ export class UI {
       rewardDesc: $('reward-desc'),
       rewardGain: $('reward-gain'),
       rewardBreakdown: $('reward-breakdown'),
-      btnCollect: $('btn-collect'),
       app: $('app'),
       summary: $('summary-screen'),
       summaryKicker: $('summary-kicker'),

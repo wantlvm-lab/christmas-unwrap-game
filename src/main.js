@@ -146,9 +146,7 @@ function wireInput() {
     audio.uiClick();
     game.startRound();
   });
-  click(el.btnCollect, () => game.collect());
-  el.reward.addEventListener('click', (e) => {
-    if (e.target.closest('button')) return;
+  el.reward.addEventListener('click', () => {
     audio.unlock();
     game.collectFromScreen();
   });
