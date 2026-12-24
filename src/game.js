@@ -51,6 +51,7 @@ export class Game {
     this.assets = assets;
     this.ui = ui;
     this.audio = audio;
+    this.warmer = null; // GiftWarmer, attached by main.js to pre-link gift shaders
 
     this.box = new GiftBox(stage, assets);
     this.box.onEntered = () => this._onBoxEntered();
@@ -192,6 +193,8 @@ export class Game {
     this.giftElapsed = 0;
     this.currentGain = null;
     this.currentGift = this._nextGift();
+    // Compile this gift's shaders while the player is still untying the ribbon.
+    if (this.warmer) this.warmer.prioritize(this.currentGift);
     this.cardShown = false;
     this.revealTimer = 0;
     this.collectT = 0;

@@ -892,138 +892,383 @@ export function buildCable() {
 
 export function buildClog() {
   const group = new THREE.Group();
+  const shoe = new THREE.Group();
+  shoe.position.y = 0.17;
+  shoe.rotation.y = -0.42;
+  group.add(shoe);
+
   const neon = phys({
-    color: 0x9dff2b,
+    color: 0x58e000,
     metalness: 0.02,
-    roughness: 0.34,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.18,
-    emissive: new THREE.Color(0x2f7a00),
-    emissiveIntensity: 0.18,
-    envMapIntensity: 0.9,
+    roughness: 0.42,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.28,
+    emissive: new THREE.Color(0x1a4d00),
+    emissiveIntensity: 0.12,
+    envMapIntensity: 0.6,
     side: THREE.DoubleSide,
   });
+  const holeMat = std({ color: 0x092002, roughness: 0.9 });
+  const trimMat = std({ color: 0x44a30a, roughness: 0.6 });
+  const insoleMat = std({ color: 0x36800a, roughness: 0.85 });
 
-  // sole: foot-shaped extrusion
-  const shape = new THREE.Shape();
-  const M = 48;
-  for (let i = 0; i <= M; i++) {
-    const a = (i / M) * TAU;
-    const w = 0.13 + 0.055 * Math.pow(Math.max(0, Math.cos(a)), 0.75);
-    const x = 0.37 * Math.cos(a);
-    const y = w * Math.sin(a);
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  shape.closePath();
-  const soleGeo = new THREE.ExtrudeGeometry(shape, {
+  // ---- profile -------------------------------------------------------
+  // design space: toe at +x, heel at -x, sole bottom at y = -0.311
+  const L = 0.36;
+  const Y0 = -0.202; // where the upper meets the sole
+  const halfW = (x) => {
+    const t = Math.max(-1, Math.min(1, x / L));
+    const e = Math.sqrt(Math.max(0, 1 - t * t));
+    return 0.132 * e * (1 - 0.13 * Math.exp(-Math.pow((t + 0.22) / 0.17, 2)));
+  };
+  const upperW = (x) => Math.max(0.0005, halfW(x) - 0.01);
+  // cross-section height H(x) of the upper (0 at both tips → rounded toe / heel)
+  const HK = [
+    [-0.359, 0.006],
+    [-0.35, 0.05],
+    [-0.338, 0.098],
+    [-0.305, 0.132],
+    [-0.24, 0.146],
+    [-0.13, 0.15],
+    [-0.03, 0.156],
+    [0.05, 0.168],
+    [0.13, 0.172],
+    [0.21, 0.166],
+    [0.285, 0.142],
+    [0.33, 0.11],
+    [0.35, 0.062],
+    [0.359, 0.006],
+  ];
+  const H = (x) => {
+    const n = HK.length;
+    if (x <= HK[0][0]) return HK[0][1];
+    if (x >= HK[n - 1][0]) return HK[n - 1][1];
+    let i = 0;
+    while (i < n - 2 && x > HK[i + 1][0]) i++;
+    const p0 = HK[Math.max(0, i - 1)];
+    const p1 = HK[i];
+    const p2 = HK[i + 1];
+    const p3 = HK[Math.min(n - 1, i + 2)];
+    const u = (x - p1[0]) / (p2[0] - p1[0]);
+    const m1 = ((p2[1] - p0[1]) / (p2[0] - p0[0])) * (p2[0] - p1[0]);
+    const m2 = ((p3[1] - p1[1]) / (p3[0] - p1[0])) * (p2[0] - p1[0]);
+    const u2 = u * u;
+    const u3 = u2 * u;
+    return (
+      (2 * u3 - 3 * u2 + 1) * p1[1] +
+      (u3 - 2 * u2 + u) * m1 +
+      (-2 * u3 + 3 * u2) * p2[1] +
+      (u3 - u2) * m2
+    );
+  };
+  const smooth01 = (u) => {
+    u = Math.max(0, Math.min(1, u));
+    return u * u * (3 - 2 * u);
+  };
+  // foot-entry opening between the heel counter and the instep
+  const OPEN_B = -0.315;
+  const OPEN_A = 0.055;
+  const OPEN_ANG = 0.9;
+  const rimPhi = (x) => {
+    const t = (x - OPEN_B) / (OPEN_A - OPEN_B);
+    if (t <= 0 || t >= 1) return Math.PI / 2;
+    const a = OPEN_ANG * Math.min(smooth01(t / 0.16), smooth01((1 - t) / 0.16));
+    return Math.PI / 2 - a;
+  };
+  const surf = (x, phi, out = new THREE.Vector3()) =>
+    out.set(x, Y0 + H(x) * Math.sin(phi), upperW(x) * Math.cos(phi));
+  const surfN = (x, phi) => {
+    const e = 1e-3;
+    const tx = surf(x + e, phi).sub(surf(x - e, phi));
+    const tp = surf(x, phi + e).sub(surf(x, phi - e));
+    const n = tp.cross(tx).normalize();
+    if (n.y * Math.sin(phi) + n.z * Math.cos(phi) < 0) n.negate();
+    return n;
+  };
+
+  // ---- sole: thick foot-shaped slab with rounded edge ----------------
+  const outline = (scale) => {
+    const pts = [];
+    const N = 72;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU;
+      const x = L * Math.cos(a);
+      pts.push(new THREE.Vector2(x * scale, halfW(x) * Math.sin(a) * scale));
+    }
+    return pts;
+  };
+  const soleGeo = new THREE.ExtrudeGeometry(new THREE.Shape(outline(1)), {
     depth: 0.06,
     bevelEnabled: true,
-    bevelThickness: 0.022,
-    bevelSize: 0.02,
+    bevelThickness: 0.02,
+    bevelSize: 0.012,
     bevelSegments: 3,
-    curveSegments: 8,
   });
   soleGeo.rotateX(-Math.PI / 2);
-  // after rotateX(-90°): shape y → world -z, extrusion z → world +y
-  const sole = mk(soleGeo, neon, { y: -0.3 });
-  group.add(sole);
+  soleGeo.translate(0, -0.28, 0);
+  shoe.add(mk(soleGeo, neon, {}));
 
-  // darker tread strip under sole
-  const treadMat = std({ color: 0x5fae18, roughness: 0.6 });
-  group.add(mk(rbox(0.56, 0.022, 0.2, 0.03, 3), treadMat, { y: -0.3, x: 0.02, cast: false }));
-
-  // upper dome (toe box), heel left open like a real clog
-  const domeGeo = new THREE.SphereGeometry(1, 44, 26, 0, TAU, 0, Math.PI / 2);
-  const dome = mk(domeGeo, neon, { x: 0.085, y: -0.2, z: 0, sx: 0.3, sy: 0.245, sz: 0.155 });
-  group.add(dome);
-  // inner dark lining so holes read as depth
-  const lining = mk(domeGeo, std({ color: 0x2f6a08, roughness: 0.85, side: THREE.BackSide }), {
-    x: 0.085,
-    y: -0.205,
-    z: 0,
-    sx: 0.283,
-    sy: 0.23,
-    sz: 0.14,
+  // darker rubber outsole hugging the sole outline
+  const treadGeo = new THREE.ExtrudeGeometry(new THREE.Shape(outline(0.94)), {
+    depth: 0.012,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.006,
+    bevelSegments: 2,
   });
-  lining.castShadow = false;
-  group.add(lining);
+  treadGeo.rotateX(-Math.PI / 2);
+  treadGeo.translate(0, -0.309, 0);
+  shoe.add(mk(treadGeo, trimMat, { cast: false }));
 
-  // ventilation holes
-  const holeMat = std({ color: 0x0c2a05, roughness: 0.8 });
-  const holeGeo = cyl(0.018, 0.018, 0.008, 14);
-  const domeC = new THREE.Vector3(0.085, -0.2, 0);
-  const domeS = new THREE.Vector3(0.3, 0.245, 0.155);
-  const addHole = (phi, theta, r = 0.0185) => {
-    const dir = new THREE.Vector3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
-    const p = new THREE.Vector3(dir.x * domeS.x, dir.y * domeS.y, dir.z * domeS.z).add(domeC);
-    const n = new THREE.Vector3(dir.x / domeS.x, dir.y / domeS.y, dir.z / domeS.z).normalize();
-    const h = mk(holeGeo, holeMat, { cast: false });
-    h.scale.set(r / 0.018, 1, r / 0.018);
-    h.position.copy(p).addScaledVector(n, -0.002);
-    h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
-    group.add(h);
-    return { p, n };
+  // footbed visible through the opening
+  const insoleGeo = new THREE.ExtrudeGeometry(new THREE.Shape(outline(0.9)), { depth: 0.014, bevelEnabled: false });
+  insoleGeo.rotateX(-Math.PI / 2);
+  insoleGeo.translate(0, -0.19, 0);
+  shoe.add(mk(insoleGeo, insoleMat, { cast: false }));
+
+  // ---- upper shell: toe box + heel counter, open at the ankle --------
+  const NX = 56;
+  const M = 18;
+  const X0 = -0.359;
+  const X1 = 0.359;
+  const gridGeo = (back) => {
+    const pos = [];
+    const idx = [];
+    for (let i = 0; i <= NX; i++) {
+      const x = X0 + ((X1 - X0) * i) / NX;
+      const pr = rimPhi(x);
+      for (let j = 0; j <= M; j++) {
+        const phi = back ? Math.PI - pr + (pr * j) / M : (pr * j) / M;
+        const p = surf(x, phi);
+        pos.push(p.x, p.y, p.z);
+      }
+    }
+    for (let i = 0; i < NX; i++) {
+      for (let j = 0; j < M; j++) {
+        const a = i * (M + 1) + j;
+        const b = a + 1;
+        const c = a + (M + 1);
+        const d = c + 1;
+        if (!back) idx.push(a, c, b, c, d, b);
+        else idx.push(a, d, b, a, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
   };
-  // two rows across the top
-  for (let i = 0; i < 5; i++) {
-    addHole(0.42, -1.15 + i * 0.52 + 0.1);
-  }
-  for (let i = 0; i < 6; i++) {
-    addHole(0.82, -1.5 + i * 0.6);
-  }
-  // side vents
-  addHole(1.12, 0.35);
-  addHole(1.12, 1.15);
-  addHole(1.12, Math.PI - 0.35);
-  addHole(1.12, Math.PI - 1.15);
+  shoe.add(mk(gridGeo(false), neon, {}));
+  shoe.add(mk(gridGeo(true), neon, {}));
 
-  // heel strap with rivets
-  const strap = new THREE.Group();
-  strap.position.set(-0.24, -0.075, 0);
-  strap.rotation.y = -Math.PI / 2;
-  strap.rotation.z = 0.1;
-  strap.add(mk(torus(0.158, 0.022, 10, 32, Math.PI), neon, { rz: 0 }));
-  group.add(strap);
+  // rolled collar rim around the opening
+  const rimPts = [];
+  const RN = 24;
+  for (let i = 0; i <= RN; i++) {
+    const x = OPEN_B + ((OPEN_A - OPEN_B) * i) / RN;
+    rimPts.push(surf(x, rimPhi(x)).add(new THREE.Vector3(0, 0.002, 0)));
+  }
+  for (let i = RN - 1; i >= 1; i--) {
+    const x = OPEN_B + ((OPEN_A - OPEN_B) * i) / RN;
+    rimPts.push(surf(x, Math.PI - rimPhi(x)).add(new THREE.Vector3(0, 0.002, 0)));
+  }
+  const rimCurve = new THREE.CatmullRomCurve3(rimPts, true, 'catmullrom', 0.5);
+  shoe.add(mk(new THREE.TubeGeometry(rimCurve, 150, 0.0115, 8, true), neon, {}));
+
+  // ---- molded ventilation holes (surface-conforming ring + recess) ---
+  const Z = new THREE.Vector3(0, 0, 1);
+  const T = Math.PI / 2;
+  const spAt = (x, phi) => Math.hypot(upperW(x) * Math.sin(phi), H(x) * Math.cos(phi));
+  // section angle whose arc length from the top centre (φ = π/2) equals s; +s → −z side
+  const phiAtArc = (x, s) => {
+    if (!s) return T;
+    const sg = s > 0 ? 1 : -1;
+    let phi = T;
+    let rem = Math.abs(s);
+    for (let n = 0; n < 240 && rem > 1e-4; n++) {
+      const d = 0.01 * sg;
+      const ds = spAt(x, phi + d / 2) * 0.01;
+      if (ds >= rem) {
+        phi += d * (rem / ds);
+        rem = 0;
+      } else {
+        phi += d;
+        rem -= ds;
+      }
+    }
+    return phi;
+  };
+  const addHole = (x0, s, r = 0.0165) => {
+    const phi0 = phiAtArc(x0, s);
+    const sp = Math.max(0.01, spAt(x0, phi0));
+    const at = (du, dv, lift) => {
+      const xx = x0 + du;
+      const pp = phi0 + dv / sp;
+      return surf(xx, pp).addScaledVector(surfN(xx, pp), lift);
+    };
+    // dark recessed patch
+    const K = 20;
+    const c = at(0, 0, 0.0012);
+    const dPos = [c.x, c.y, c.z];
+    const dIdx = [];
+    for (let k = 0; k < K; k++) {
+      const th = (k / K) * TAU;
+      const q = at(Math.cos(th) * r * 0.95, Math.sin(th) * r * 0.95, 0.0012);
+      dPos.push(q.x, q.y, q.z);
+    }
+    for (let k = 0; k < K; k++) dIdx.push(0, 1 + k, 1 + ((k + 1) % K));
+    const dGeo = new THREE.BufferGeometry();
+    dGeo.setAttribute('position', new THREE.Float32BufferAttribute(dPos, 3));
+    dGeo.setIndex(dIdx);
+    dGeo.computeVertexNormals();
+    shoe.add(mk(dGeo, holeMat, { cast: false }));
+    // raised molded ring hugging the surface
+    const K2 = 22;
+    const RS = 7;
+    const tube = 0.0048;
+    const cPts = [];
+    for (let k = 0; k < K2; k++) {
+      const th = (k / K2) * TAU;
+      cPts.push(at(Math.cos(th) * r, Math.sin(th) * r, 0.0018));
+    }
+    const rPos = [];
+    const rIdx = [];
+    const t = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const n2 = new THREE.Vector3();
+    for (let k = 0; k < K2; k++) {
+      const p = cPts[k];
+      t.copy(cPts[(k + 1) % K2]).sub(cPts[(k + K2 - 1) % K2]).normalize();
+      const th = (k / K2) * TAU;
+      n.copy(surfN(x0 + Math.cos(th) * r, phi0 + (Math.sin(th) * r) / sp));
+      b.crossVectors(t, n).normalize();
+      n2.crossVectors(b, t).normalize();
+      for (let j = 0; j < RS; j++) {
+        const a = (j / RS) * TAU;
+        const ca = Math.cos(a) * tube;
+        const sa = Math.sin(a) * tube;
+        rPos.push(p.x + n2.x * ca + b.x * sa, p.y + n2.y * ca + b.y * sa, p.z + n2.z * ca + b.z * sa);
+      }
+    }
+    for (let k = 0; k < K2; k++) {
+      for (let j = 0; j < RS; j++) {
+        const a = k * RS + j;
+        const b2 = k * RS + ((j + 1) % RS);
+        const c2 = ((k + 1) % K2) * RS + j;
+        const e2 = ((k + 1) % K2) * RS + ((j + 1) % RS);
+        rIdx.push(a, c2, b2, b2, c2, e2);
+      }
+    }
+    const rGeo = new THREE.BufferGeometry();
+    rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+    rGeo.setIndex(rIdx);
+    rGeo.computeVertexNormals();
+    shoe.add(mk(rGeo, neon, { cast: false }));
+  };
+  // staggered rows across the vamp (s = arc distance from the top centre)
+  for (const s of [0, -0.05, 0.05, -0.1, 0.1]) addHole(0.165, s);
+  for (const s of [-0.025, 0.025, -0.075, 0.075]) addHole(0.235, s);
+  for (const s of [0, -0.05, 0.05]) addHole(0.3, s);
+  // side vents low on both quarters
+  for (const s of [-0.15, 0.15]) {
+    addHole(0.075, s);
+    addHole(0.14, s);
+  }
+
+  // ---- heel strap: flat band wrapping the back of the heel -----------
+  const flatBand = (pts, halfWidth, halfThick, tubular = 72, radial = 10) => {
+    const curve = new THREE.CatmullRomCurve3(
+      pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
+      false,
+      'catmullrom',
+      0.5,
+    );
+    const frames = curve.computeFrenetFrames(tubular, false);
+    const pos = [];
+    const idx = [];
+    const P = new THREE.Vector3();
+    for (let i = 0; i <= tubular; i++) {
+      const u = i / tubular;
+      curve.getPointAt(u, P);
+      const N = frames.normals[i];
+      const B = frames.binormals[i];
+      const k = Math.min(1, 0.45 + 5 * Math.min(u, 1 - u));
+      for (let j = 0; j < radial; j++) {
+        const a = (j / radial) * TAU;
+        const c = Math.cos(a) * halfThick * k;
+        const s = Math.sin(a) * halfWidth * k;
+        pos.push(P.x + B.x * s + N.x * c, P.y + B.y * s + N.y * c, P.z + B.z * s + N.z * c);
+      }
+    }
+    for (let i = 0; i < tubular; i++) {
+      for (let j = 0; j < radial; j++) {
+        const a = i * radial + j;
+        const b = i * radial + ((j + 1) % radial);
+        const c = a + radial;
+        const d = b + radial;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const strapLo = [
+    [-0.195, 0.048, 0.092],
+    [-0.246, 0.056, 0.101],
+    [-0.294, 0.066, 0.09],
+    [-0.33, 0.074, 0.064],
+    [-0.355, 0.08, 0.033],
+    [-0.364, 0.082, 0],
+  ];
+  const strapPts = [
+    ...strapLo.map(([x, dy, z]) => [x, Y0 + dy, z]),
+    ...strapLo.slice(0, -1).reverse().map(([x, dy, z]) => [x, Y0 + dy, -z]),
+  ];
+  shoe.add(mk(flatBand(strapPts, 0.026, 0.008), neon, {}));
+
+  // strap pivot rivets
   for (const sz of [-1, 1]) {
-    group.add(mk(cyl(0.026, 0.026, 0.02, 16), std({ color: 0x74c918, roughness: 0.4 }), { x: -0.235, y: -0.07, z: sz * 0.152, rx: Math.PI / 2 }));
+    shoe.add(mk(cyl(0.021, 0.021, 0.018, 18), trimMat, { x: -0.195, y: Y0 + 0.048, z: sz * 0.099, rx: Math.PI / 2 }));
   }
 
-  // mini charm on top
+  // ---- gold star charm (jibbitz) on the instep ------------------------
   const starShape = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
     const rr = i % 2 === 0 ? 1 : 0.46;
     const a = Math.PI / 2 + (i * Math.PI) / 5;
-    const x = Math.cos(a) * rr * 0.05;
-    const y = Math.sin(a) * rr * 0.05;
+    const x = Math.cos(a) * rr * 0.0365;
+    const y = Math.sin(a) * rr * 0.0365;
     if (i === 0) starShape.moveTo(x, y);
     else starShape.lineTo(x, y);
   }
   starShape.closePath();
-  const charmMat = std({ color: 0xffc93a, roughness: 0.35, metalness: 0.4, emissive: new THREE.Color(0x7a4c00), emissiveIntensity: 0.3 });
-  const { p, n } = (() => {
-    const phi = 0.66;
-    const theta = 0.95;
-    const dir = new THREE.Vector3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
-    return {
-      p: new THREE.Vector3(dir.x * domeS.x, dir.y * domeS.y, dir.z * domeS.z).add(domeC),
-      n: new THREE.Vector3(dir.x / domeS.x, dir.y / domeS.y, dir.z / domeS.z).normalize(),
-    };
-  })();
-  const charm = mk(new THREE.ExtrudeGeometry(starShape, { depth: 0.014, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1 }), charmMat, {});
-  charm.position.copy(p).addScaledVector(n, 0.01);
-  charm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+  const charmMat = std({
+    color: 0xffc93a,
+    roughness: 0.35,
+    metalness: 0.4,
+    emissive: new THREE.Color(0x7a4c00),
+    emissiveIntensity: 0.3,
+  });
+  const cp = surf(0.107, T);
+  const cn = surfN(0.107, T);
+  const charm = mk(
+    new THREE.ExtrudeGeometry(starShape, { depth: 0.014, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1 }),
+    charmMat,
+    {},
+  );
+  charm.position.copy(cp).addScaledVector(cn, -0.001);
+  charm.quaternion.setFromUnitVectors(Z, cn);
   charm.rotateZ(0.3);
-  group.add(charm);
+  shoe.add(charm);
 
-  // nose ridge / toe bumper
-  group.add(mk(rbox(0.06, 0.03, 0.19, 0.014, 2), neon, { x: 0.355, y: -0.235, z: 0 }));
-
-  group.rotation.x = 0.05;
-  group.position.y = 0.03;
-
+  group.rotation.x = 0.04;
   group.userData.tick = (dt, t) => {
-    neon.emissiveIntensity = 0.16 + 0.08 * Math.sin(t * 2.4);
+    neon.emissiveIntensity = 0.1 + 0.05 * Math.sin(t * 2.4);
   };
   return group;
 }

@@ -7,6 +7,7 @@ import { Stage } from './scene.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
 import { GameAudio } from './audio.js';
+import { GiftWarmer } from './prewarm.js';
 
 const canvas = document.getElementById('stage');
 const ui = new UI();
@@ -54,6 +55,12 @@ loadAssets(renderer, (p) => {
     window.__stage = stage;
     window.__audio = audio;
 
+    // Pre-link every gift's shader programs during idle title/summary time so the first
+    // reveal of a gift does not stall the frame while WebGL compiles its materials.
+    const warmer = new GiftWarmer(stage, assets);
+    game.warmer = warmer;
+    window.__warmer = warmer;
+
     wireInput();
     // Warm up shaders & render one frame behind the loading overlay
     stage.update(0.016, 0);
@@ -63,6 +70,7 @@ loadAssets(renderer, (p) => {
       ui.setLoading(1, '圣诞快乐');
       ui.hideLoading();
       startLoop();
+      warmer.start(() => game.state === 'title' || game.state === 'summary');
     });
   })
   .catch((err) => {
