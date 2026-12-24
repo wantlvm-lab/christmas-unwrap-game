@@ -7,6 +7,7 @@ export const GAME_CONFIG = {
   BURST_THRESHOLD: 0.3, // fraction of paper area torn before the paper sheds
   BRUSH_RADIUS: 0.26, // tear radius in world units
   BEST_SCORE_KEY: 'unwrap-the-magic.best',
+  COLLECTION_KEY: 'unwrap-the-magic.collection',
 };
 
 // Wrapping paper designs (Solflare seamless tiles, 1400x2000)
@@ -60,9 +61,10 @@ export const RIBBON_STYLES = {
   },
 };
 
-// Rarity tiers. `total` is the tier's share of the draw (%) — sums to 100.
-// Within a tier every gift is equally likely, so each gift's chance follows the spec:
-//   N 25% / 12 ≈ 2.1% · R 20% / 5 = 4% · SR 20% / 5 = 4% · SSR 20% / 3 ≈ 6.7% · Hidden 15% / 3 = 5%
+// Rarity tiers. `total` was the tier's original share of the weighted draw (%) — sums to 100.
+// Rounds now use a shuffled bag (createGiftBag): all 28 gifts appear exactly once per round,
+// so every gift — including hidden ones — is guaranteed within a full round. `total` is only
+// left for the legacy rollGift helper below.
 export const TIERS = [
   { key: 'N', level: 1, tag: 'N', label: '普通', total: 25, points: 50, color: '#c3d0cc' },
   { key: 'R', level: 2, tag: 'R', label: '稀有', total: 20, points: 120, color: '#6db5ff' },
@@ -110,7 +112,7 @@ const GIFT_ROWS = {
     ['goldbar', '1 公斤 999.9 足金金条', '1 kg 999.9 Fine Gold Bar', '#ffd76a', '什么都可能跌，但这块很稳。', { aura: 0.56 }],
   ],
   HIDDEN: [
-    ['starship', 'SpaceX 星舰飞船', 'SpaceX Starship', '#6fb8ff', '2026 年度最贵金属，一二级完整回收。', { aura: 0.72 }],
+    ['starship', 'SpaceX 星舰飞船', 'SpaceX Starship', '#6fb8ff', '2026 年度最贵金属，不锈钢飞船本体，可完整复用。', { aura: 0.72 }],
     ['wallet', '装满 10 枚 BTC 的硬件冷钱包', '10 BTC Hardware Wallet', '#7dffb2', '提前退休通知书，请妥善保管助记词。', { aura: 0.56 }],
     ['goldenpoop', '24K 黄金热翔', '24K Golden Poop', '#ffd700', '恭喜触发终极隐藏款！把一年的好运全攒在这儿，就为了拆出这一坨热乎的。', { aura: 0.54, fx: 'troll' }],
   ],
@@ -152,6 +154,21 @@ export function rollGift(rng = Math.random, lastId = null) {
   let idx = Math.floor(rng() * pool.length);
   if (pool.length > 1 && pool[idx].id === lastId) idx = (idx + 1) % pool.length;
   return pool[idx];
+}
+
+/**
+ * A fresh "gift bag" containing every gift exactly once (shuffled).
+ * Drawing from the bag without replacement guarantees a round never repeats a gift
+ * until all 28 have been opened. The first draw of a new round avoids repeating the
+ * very last gift of the previous round.
+ */
+export function createGiftBag(rng = Math.random, avoidFirstId = null) {
+  const bag = shuffle(GIFTS, rng);
+  if (bag.length > 1 && bag[0].id === avoidFirstId) {
+    const j = 1 + Math.floor(rng() * (bag.length - 1));
+    [bag[0], bag[j]] = [bag[j], bag[0]];
+  }
+  return bag;
 }
 
 // Static table decorations use a few of the original ornament materials.

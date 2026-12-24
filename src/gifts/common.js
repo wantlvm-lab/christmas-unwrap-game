@@ -768,88 +768,123 @@ export function buildNoodles() {
 
 /* -------------------------------------------------- 打死结的数据线 */
 
-function makeTypeC(whiteMat, metalMat) {
-  const g = new THREE.Group(); // plug points along +Y
-  g.add(mk(cyl(0.034, 0.034, 0.06, 16), whiteMat, { y: -0.06 })); // strain relief
-  g.add(mk(torus(0.034, 0.007, 6, 16), whiteMat, { y: -0.045, rx: Math.PI / 2 }));
-  g.add(mk(torus(0.033, 0.006, 6, 16), whiteMat, { y: -0.07, rx: Math.PI / 2 }));
-  g.add(mk(rbox(0.062, 0.07, 0.03, 0.013, 3), metalMat, { y: 0.005 }));
-  g.add(mk(rbox(0.052, 0.036, 0.024, 0.011, 3), metalMat, { y: 0.052 }));
-  g.add(mk(rbox(0.03, 0.008, 0.026, 0.003, 1), std({ color: 0x30343a, roughness: 0.5 }), { y: 0.058 }));
+// USB-C plug built along +Y; y = 0 is where the cable enters the strain relief.
+function makeTypeC(whiteMat, metalMat, slotMat) {
+  const g = new THREE.Group();
+  // ribbed strain relief sleeve that swallows the cable end
+  g.add(mk(cyl(0.023, 0.03, 0.058, 18), whiteMat, { y: 0.02 }));
+  for (let i = 0; i < 3; i++) {
+    g.add(mk(torus(0.0275 + i * 0.0022, 0.0055, 8, 20), whiteMat, { y: 0.014 + i * 0.017, rx: Math.PI / 2 }));
+  }
+  // smooth white capsule housing (classic USB-C connector)
+  g.add(mk(rbox(0.084, 0.118, 0.048, 0.023, 4), whiteMat, { y: 0.108 }));
+  // slim polished collar
+  g.add(mk(rbox(0.062, 0.014, 0.036, 0.006, 2), metalMat, { y: 0.172 }));
+  // metal USB-C tongue
+  g.add(mk(rbox(0.058, 0.05, 0.03, 0.014, 3), metalMat, { y: 0.198 }));
+  // dark contact slot on both flat faces of the tongue
+  for (const sz of [-1, 1]) {
+    g.add(mk(rbox(0.04, 0.014, 0.004, 0.002, 1), slotMat, { y: 0.2, z: sz * 0.0145, cast: false }));
+  }
   return g;
 }
 
 export function buildCable() {
   const group = new THREE.Group();
   const cableMat = phys({
-    color: 0xb9c2cf,
+    color: 0xd2d9e2,
     metalness: 0,
-    roughness: 0.52,
-    clearcoat: 0.22,
-    clearcoatRoughness: 0.45,
-    envMapIntensity: 0.55,
+    roughness: 0.48,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.38,
+    envMapIntensity: 0.7,
   });
-  const metalMat = std({ color: 0xc3c9d1, metalness: 1, roughness: 0.28, envMapIntensity: 1.1 });
+  const metalMat = std({ color: 0xd2d8df, metalness: 1, roughness: 0.22, envMapIntensity: 1.35 });
+  const slotMat = std({ color: 0x1a1d22, roughness: 0.62 });
 
-  // tangled trefoil knot, drawn in the XY plane facing the viewer
-  const pts = [];
-  const N = 84;
-  const S = 0.083;
-  for (let i = 0; i < N; i++) {
-    const u = (i / N) * TAU;
-    const wob = 1 + 0.12 * Math.sin(3 * u + 0.6);
-    pts.push([
-      (Math.sin(u) + 2 * Math.sin(2 * u)) * S * wob,
-      (Math.cos(u) - 2 * Math.cos(2 * u)) * S * wob * 0.92 + 0.03,
-      (Math.sin(3 * u) * 1.15 + 0.35 * Math.sin(5 * u + 1.2)) * S + 0.04,
-    ]);
+  // One continuous cable: plug A -> tail -> a full trefoil knot -> tail -> plug B.
+  // The trefoil is spliced open at its bottom "neck"; both tails grow straight out of
+  // the splice tangentially, so the tube is a single unbroken Catmull-Rom curve.
+  const S = 0.086;
+  const TILT = 0.26; // lean the knot back a touch so the face looks at the camera
+  const cosT = Math.cos(TILT);
+  const sinT = Math.sin(TILT);
+  const K = (u) => {
+    const x = (Math.sin(u) + 2 * Math.sin(2 * u)) * S;
+    const y = (Math.cos(u) - 2 * Math.cos(2 * u) + 0.5) * S;
+    const z = -1.3 * Math.sin(3 * u) * S;
+    // rotate about X: top leans toward the viewer
+    return new THREE.Vector3(x, y * cosT - z * sinT, y * sinT + z * cosT);
+  };
+
+  // The bottom arc of the trefoil (u in [2.6, 2π-2.6]) is left out: the two remaining
+  // ends sit low-left and low-right of the knot and the tails simply continue out of them.
+  const dK = 0.012;
+  const tan = (u) => K(u + dK).sub(K(u - dK)).normalize();
+  const U_R = TAU - 2.6; // right-lower end; the knot leaves it heading up
+  const U_L = 2.6 + TAU; // left-lower end; the knot arrives here heading down
+  const R = K(U_R);
+  const L = K(U_L);
+  const tR = tan(U_R);
+  const tL = tan(U_L);
+
+  const P = [];
+  const push = (v) => P.push(v.clone());
+  // point at `dist` along dir from base, plus a cartesian nudge
+  const off = (base, dir, dist, dx, dy, dz) =>
+    base.clone().addScaledVector(dir, dist).add(new THREE.Vector3(dx, dy, dz));
+
+  // ---- tail B: plug B -> up into R (tR points up, so negative distances go down)
+  push(off(R, tR, -0.205, 0.13, 0.01, -0.005));
+  push(off(R, tR, -0.155, 0.08, 0.005, 0.0));
+  push(off(R, tR, -0.1, 0.04, 0.0, 0.005));
+  push(off(R, tR, -0.05, 0.012, 0.0, 0.004));
+
+  // ---- knot arc: u from U_R increasing all the way round to U_L
+  const KN = 150;
+  for (let i = 0; i <= KN; i++) {
+    P.push(K(U_R + ((U_L - U_R) * i) / KN));
   }
-  const curve = new THREE.CatmullRomCurve3(
-    pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
-    true,
-    'catmullrom',
-    0.6,
-  );
-  const knot = mk(new THREE.TubeGeometry(curve, 260, 0.024, 10, true), cableMat);
-  group.add(knot);
 
-  // a second pass looping around to look even more hopeless
-  const pts2 = [];
-  const N2 = 40;
-  for (let i = 0; i < N2; i++) {
-    const u = (i / N2) * TAU;
-    pts2.push([
-      (Math.cos(u) * 0.19 + 0.05 * Math.sin(2 * u)) * 1.06,
-      (Math.sin(u) * 0.15 - 0.02) * 0.92 - 0.03,
-      -0.09 + 0.1 * Math.sin(u * 2 + 0.4),
-    ]);
-  }
-  const curve2 = new THREE.CatmullRomCurve3(
-    pts2.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
-    true,
-    'catmullrom',
-    0.55,
-  );
-  group.add(mk(new THREE.TubeGeometry(curve2, 120, 0.024, 10, true), cableMat));
+  // ---- tail A: out of L heading down, bowing out to the left
+  push(off(L, tL, 0.045, -0.005, 0.0, -0.005));
+  push(off(L, tL, 0.09, -0.03, 0.0, -0.005));
+  push(off(L, tL, 0.15, -0.075, 0.005, 0.01));
+  push(off(L, tL, 0.205, -0.13, 0.012, 0.02));
 
-  // two tails with USB-C plugs
-  const tail = (from, mid, end) => {
-    const tg = mk(
-      tube([from, mid, end], 0.024, { tubular: 28, radial: 10 }),
-      cableMat,
-    );
-    group.add(tg);
-    const dir = new THREE.Vector3(end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]).normalize();
-    const plug = makeTypeC(cableMat, metalMat);
-    plug.position.set(end[0], end[1], end[2]);
-    plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  const curve = new THREE.CatmullRomCurve3(P, false, 'catmullrom', 0.5);
+  const tubeGeo = new THREE.TubeGeometry(curve, 520, 0.0245, 12, false);
+  group.add(mk(tubeGeo, cableMat));
+
+  // rounded end caps tucked under the plugs
+  const capA = mk(sph(0.0245, 14, 10), cableMat, {});
+  capA.position.copy(P[0]);
+  group.add(capA);
+  const capB = mk(sph(0.0245, 14, 10), cableMat, {});
+  capB.position.copy(P[P.length - 1]);
+  group.add(capB);
+
+  // plugs oriented along the end tangents, overlapping the tube ends slightly
+  const up = new THREE.Vector3(0, 1, 0);
+  const placePlug = (pos, dir) => {
+    const plug = makeTypeC(cableMat, metalMat, slotMat);
+    plug.position.copy(pos);
+    plug.quaternion.setFromUnitVectors(up, dir.clone().normalize());
     group.add(plug);
   };
-  tail([0.2, 0.22, 0.07], [0.33, 0.29, 0.12], [0.4, 0.3, 0.1]);
-  tail([-0.21, -0.18, -0.02], [-0.34, -0.27, 0.02], [-0.4, -0.3, 0.08]);
+  const dirA = P[1].clone().sub(P[0]).normalize(); // cable leaves P[0] this way -> plug points opposite
+  const dirB = P[P.length - 1].clone().sub(P[P.length - 3]).normalize(); // cable runs into the last plug
+  placePlug(P[0].clone().addScaledVector(dirA, 0.022), dirA.clone().negate());
+  placePlug(P[P.length - 1].clone().addScaledVector(dirB, -0.022), dirB);
 
-  group.rotation.x = -0.1;
-  group.position.y = 0.02;
+  // recenter: knot center around (0, 0.02), whole cable within ~[-0.5, 0.5]^2
+  const cy = -0.02;
+  group.children.forEach((c) => {
+    c.position.y += cy;
+  });
+  group.rotation.z = 0.16;
+  group.rotation.x = 0.06;
+  group.position.y = 0.06;
   return group;
 }
 
@@ -1083,89 +1118,128 @@ export function buildTissue() {
 
 export function buildPencil() {
   const group = new THREE.Group();
-  const inner = new THREE.Group();
-  group.add(inner);
+  const root = new THREE.Group(); // inner scale holder: the game overwrites root.scale with ORN_SCALE
+  const pose = new THREE.Group();
+  group.add(root);
+  root.add(pose);
 
-  const labelTex = tex(768, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#ffc21a';
-    ctx.fillRect(0, 0, w, h);
+  // pencil local frame: axis = Y, eraser at -Y, graphite tip at +Y (laid diagonally below)
+  const px = new THREE.Group();
+  pose.add(px);
+
+  const R = 0.08;
+  const BODY_TOP = 0.17;
+  const BODY_BOT = -0.19;
+
+  // hex-body label: printed along the axis on every facet so it reads from any angle
+  const labelTex = tex(1024, 512, (ctx, w, h) => {
     const face = w / 6;
     for (let f = 0; f < 6; f++) {
-      if (f % 2 === 1) {
-        ctx.fillStyle = 'rgba(140,80,0,0.16)';
-        ctx.fillRect(f * face, 0, face, h);
-      }
-      ctx.fillStyle = '#2a241c';
-      ctx.fillRect(f * face - 3, 0, 6, h);
+      ctx.fillStyle = f % 2 ? '#f1ae15' : '#f8bd21';
+      ctx.fillRect(f * face, 0, face + 1, h);
+      // facet sheen across the width, then a crisp ridge line on each edge
+      const g = ctx.createLinearGradient(f * face, 0, (f + 1) * face, 0);
+      g.addColorStop(0, 'rgba(110,58,0,0.22)');
+      g.addColorStop(0.2, 'rgba(255,242,190,0.18)');
+      g.addColorStop(0.78, 'rgba(255,242,190,0.0)');
+      g.addColorStop(1, 'rgba(70,36,2,0.26)');
+      ctx.fillStyle = g;
+      ctx.fillRect(f * face, 0, face, h);
+      ctx.fillStyle = 'rgba(46,28,8,0.7)';
+      ctx.fillRect(f * face - 1.5, 0, 3, h);
     }
-    ctx.fillStyle = '#2a241c';
-    ctx.font = 'italic 900 62px "Arial Black", Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.save();
-    ctx.translate(face * 1.5, h / 2);
-    ctx.fillText('No. 2', 0, -26);
-    ctx.font = 'bold 34px Arial, sans-serif';
-    ctx.fillText('HB', 0, 34);
-    ctx.restore();
-    ctx.save();
-    ctx.translate(face * 4.5, h / 2);
-    ctx.fillText('No. 2', 0, -26);
-    ctx.font = 'bold 34px Arial, sans-serif';
-    ctx.fillText('HB', 0, 34);
-    ctx.restore();
+    for (let f = 0; f < 6; f++) {
+      ctx.save();
+      ctx.translate(f * face + face / 2, h / 2);
+      ctx.rotate(Math.PI / 2); // letters run along the pencil, tip -> eraser (reads upright in the reveal pose)
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#2b2117';
+      ctx.font = 'italic 900 80px "Arial Black", Arial, sans-serif';
+      ctx.fillText('No. 2', 0, -10);
+      ctx.fillStyle = '#3a2b1a';
+      ctx.font = 'bold 50px Arial, sans-serif';
+      ctx.fillText('HB', 0, 62);
+      ctx.fillStyle = 'rgba(43,33,23,0.85)';
+      ctx.fillRect(-44, 100, 88, 6);
+      ctx.restore();
+    }
   });
-  labelTex.wrapS = THREE.RepeatWrapping;
-  const bodyMat = std({ map: labelTex, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.8 });
-  const BODY = 0.32;
-  const body = mk(cyl(0.06, 0.06, BODY, 6), bodyMat, { y: -0.06 });
-  inner.add(body);
+  const paintMat = std({ map: labelTex, roughness: 0.4, metalness: 0.02, envMapIntensity: 0.85 });
 
-  // sharpened wood cone + graphite tip
-  const woodMat = std({ color: 0xe7c188, roughness: 0.78, metalness: 0, envMapIntensity: 0.4 });
-  inner.add(mk(new THREE.CylinderGeometry(0.06, 0.019, 0.09, 12, 1, true), woodMat, { y: -0.06 + BODY / 2 + 0.045 }));
-  // paint collar
-  inner.add(mk(new THREE.CylinderGeometry(0.0605, 0.057, 0.012, 6, 1, true), bodyMat, { y: -0.06 + BODY / 2 + 0.004 }));
-  const leadMat = std({ color: 0x2b2c31, roughness: 0.35, metalness: 0.5, envMapIntensity: 1.0 });
-  inner.add(mk(new THREE.CylinderGeometry(0.0195, 0.004, 0.05, 12), leadMat, { y: -0.06 + BODY / 2 + 0.09 + 0.023 }));
+  // yellow hexagonal body (stub: 0.36 long)
+  px.add(mk(cyl(R, R, BODY_TOP - BODY_BOT, 6), paintMat, { y: (BODY_TOP + BODY_BOT) / 2 }));
 
-  // ferrule
-  const ferruleMat = std({ color: 0xc9a13c, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });
-  const fY = -0.06 - BODY / 2;
-  inner.add(mk(cyl(0.063, 0.063, 0.05, 24), ferruleMat, { y: fY - 0.025 }));
-  inner.add(mk(torus(0.064, 0.006, 6, 28), ferruleMat, { y: fY - 0.01, rx: Math.PI / 2, cast: false }));
-  inner.add(mk(torus(0.064, 0.006, 6, 28), ferruleMat, { y: fY - 0.04, rx: Math.PI / 2, cast: false }));
+  // painted rim where the sharpening starts; hides the hex -> cone seam
+  const collarMat = std({ color: 0xf3b117, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.8 });
+  px.add(mk(cyl(R * 1.05, R * 1.05, 0.03, 6), collarMat, { y: BODY_TOP + 0.004 }));
 
-  // worn pink eraser
-  const eraserMat = std({ color: 0xf08a9d, roughness: 0.86, metalness: 0, envMapIntensity: 0.35 });
-  const eraser = mk(
-    lathe(
-      [
-        [0.056, 0.0],
-        [0.056, -0.04],
-        [0.05, -0.058],
-        [0.03, -0.066],
-        [0.0, -0.068],
-      ],
-      24,
+  // solid sharpened wood cone + graphite tip (closed frusta, no see-through interior)
+  const woodMat = std({ color: 0xe9c690, roughness: 0.76, metalness: 0, envMapIntensity: 0.42 });
+  const coneH = 0.115;
+  const coneRTop = 0.026;
+  const coneRBot = 0.071;
+  const coneY0 = BODY_TOP - 0.004;
+  px.add(mk(new THREE.CylinderGeometry(coneRTop, coneRBot, coneH + 0.004, 28, 1, false), woodMat, { y: coneY0 + (coneH + 0.004) / 2 }));
+  const leadMat = std({ color: 0x2c2d33, roughness: 0.3, metalness: 0.55, envMapIntensity: 1.1 });
+  const tipH = 0.055;
+  const tipY0 = coneY0 + coneH - 0.002;
+  px.add(mk(new THREE.CylinderGeometry(0.007, coneRTop + 0.0008, tipH, 20, 1, false), leadMat, { y: tipY0 + tipH / 2 }));
+
+  // brass ferrule with crimp rings
+  const ferruleMat = std({ color: 0xd2a63c, metalness: 1, roughness: 0.28, envMapIntensity: 1.35 });
+  const ferTop = BODY_BOT + 0.004;
+  const ferH = 0.062;
+  px.add(mk(cyl(R * 1.025, R * 1.025, ferH, 24), ferruleMat, { y: ferTop - ferH / 2 }));
+  px.add(mk(torus(R * 1.04, 0.0075, 6, 30), ferruleMat, { y: ferTop - 0.012, rx: Math.PI / 2, cast: false }));
+  px.add(mk(torus(R * 1.04, 0.0075, 6, 30), ferruleMat, { y: ferTop - ferH + 0.012, rx: Math.PI / 2, cast: false }));
+
+  // worn pink eraser with a rounded, used-up end
+  const eraserMat = std({ color: 0xf28ba0, roughness: 0.86, metalness: 0, envMapIntensity: 0.35 });
+  const erTop = ferTop - ferH + 0.004;
+  px.add(
+    mk(
+      lathe(
+        [
+          [R * 0.9, 0.0],
+          [R * 0.9, -0.052],
+          [R * 0.86, -0.074],
+          [R * 0.62, -0.088],
+          [R * 0.3, -0.094],
+          [0.0, -0.095],
+        ],
+        28,
+      ),
+      eraserMat,
+      { y: erTop },
     ),
-    eraserMat,
-    { y: fY - 0.05 },
   );
-  eraser.rotation.x = 0.13;
-  inner.add(eraser);
 
-  inner.position.y = -0.03;
-  inner.rotation.z = 1.02;
+  // lay the stub diagonally: tip up-left, leaning a touch into depth
+  px.rotation.z = 1.2;
+  px.position.set(0.012, 0.004, 0);
+  pose.rotation.x = -0.14;
 
-  // pencil shavings
-  const shavingMat = std({ color: 0xf0d3a2, roughness: 0.8, side: THREE.DoubleSide, envMapIntensity: 0.4 });
-  const sh1 = mk(new THREE.CylinderGeometry(0.05, 0.045, 0.075, 18, 1, true, 0, 3.3), shavingMat, { x: -0.26, y: -0.25, z: 0.08, rx: 1.2, rz: 0.4 });
-  const sh2 = mk(new THREE.CylinderGeometry(0.042, 0.038, 0.06, 18, 1, true, 0.5, 2.8), shavingMat, { x: -0.14, y: -0.28, z: 0.12, rx: 1.4, rz: -0.5, ry: 0.8 });
-  group.add(sh1, sh2);
-  // paint curl edge on shaving
-  group.add(mk(new THREE.TorusGeometry(0.05, 0.007, 5, 18, 0.9), std({ color: 0xffc21a, roughness: 0.5 }), { x: -0.3, y: -0.225, z: 0.1, rx: 1.2, rz: 0.2 }));
+  // fresh curls of shaving + graphite dust beside the sharpened tip
+  const shavingMat = std({ color: 0xecd0a0, roughness: 0.8, side: THREE.DoubleSide, envMapIntensity: 0.42 });
+  const rimMat = std({ color: 0xf7b81c, roughness: 0.45, side: THREE.DoubleSide, envMapIntensity: 0.6 });
+  const shaving = (r, h, arc, o) => {
+    const g = new THREE.Group();
+    g.add(mk(new THREE.CylinderGeometry(r, r * 0.9, h, 24, 1, true, Math.PI / 2 - arc, arc), shavingMat, {}));
+    g.add(mk(new THREE.TorusGeometry(r * 0.98, 0.0065, 6, 26, arc), rimMat, { y: h / 2 - 0.001, rx: Math.PI / 2, cast: false }));
+    g.position.set(o.x, o.y, o.z);
+    g.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0);
+    root.add(g);
+    return g;
+  };
+  shaving(0.05, 0.07, 2.5, { x: -0.3, y: 0.05, z: 0.075, rx: 1.15, ry: 0.3, rz: 0.65 });
+  shaving(0.042, 0.056, 2.7, { x: -0.225, y: -0.02, z: 0.105, rx: 1.3, ry: -0.5, rz: -0.55 });
+  const crumbMat = std({ color: 0x2c2d33, roughness: 0.4, metalness: 0.4 });
+  root.add(mk(sph(0.009, 10, 8), crumbMat, { x: -0.262, y: 0.022, z: 0.115, cast: false }));
+  root.add(mk(sph(0.006, 8, 6), crumbMat, { x: -0.243, y: 0.012, z: 0.132, cast: false }));
+  root.add(mk(sph(0.005, 8, 6), crumbMat, { x: -0.318, y: -0.008, z: 0.085, cast: false }));
 
-  group.position.y = 0.015;
+  root.scale.setScalar(1.34);
+  root.position.y = 0.01;
   return group;
 }

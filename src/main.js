@@ -48,7 +48,9 @@ loadAssets(renderer, (p) => {
   .then((assets) => {
     stage = new Stage(canvas, assets, { renderer });
     game = new Game({ stage, assets, ui, audio });
+    ui.setCollection(game.collection);
     window.__game = game;
+    window.__ui = ui;
     window.__stage = stage;
     window.__audio = audio;
 
@@ -158,12 +160,40 @@ function wireInput() {
     audio.uiClick();
     game.enterTitle();
   });
+  const openCollection = () => {
+    audio.uiClick();
+    ui.showCollection(game.collection);
+  };
+  click(el.btnCollection, openCollection);
+  click(el.btnCollectionSummary, openCollection);
+  click(el.btnCollectionClose, () => {
+    audio.uiClick();
+    ui.hideCollection();
+  });
+  // Tapping the dimmed backdrop outside the showcase panel also closes it.
+  el.collection.addEventListener('pointerdown', (e) => {
+    if (e.target === el.collection) ui.hideCollection();
+  });
   click(el.btnSound, () => toggleMute());
 
   // Keyboard
   window.addEventListener('keydown', (e) => {
     if (!game) return;
     const k = e.key;
+    if (ui.isCollectionOpen()) {
+      // Showcase modal owns the keyboard: Esc / backdrop closes, no gameplay shortcuts leak through.
+      if (k === 'Escape') {
+        e.preventDefault();
+        audio.uiClick();
+        ui.hideCollection();
+      } else if (k === 'm' || k === 'M') {
+        if (!e.repeat) {
+          audio.unlock();
+          toggleMute();
+        }
+      }
+      return;
+    }
     if (k === ' ' || k === 'Spacebar' || k === 'Enter') {
       const ae = document.activeElement;
       if (ae && ae.tagName === 'BUTTON' && ae.offsetParent !== null) return; // let the focused button handle it

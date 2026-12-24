@@ -1,7 +1,8 @@
 // DOM HUD / overlay controller. All element lookups happen once here.
-import { TIERS } from './data.js';
+import { GIFTS, TIERS } from './data.js';
 
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // Rough rendered width of a gift name in "CJK character" units (digits/latin ≈ half width).
 function nameWeight(str) {
@@ -64,6 +65,15 @@ export class UI {
       sumTiers: $('sum-tiers'),
       btnReplay: $('btn-replay'),
       btnHome: $('btn-home'),
+      btnCollection: $('btn-collection'),
+      btnCollectionSummary: $('btn-collection-summary'),
+      collection: $('collection-screen'),
+      collectionBody: $('collection-body'),
+      collectionOwned: $('collection-owned'),
+      collectionTotal: $('collection-total'),
+      collectionDraws: $('collection-draws'),
+      collectionFill: $('collection-fill'),
+      btnCollectionClose: $('btn-collection-close'),
       toast: $('toast'),
       fxFlash: $('flash-fx'),
       fxTroll: $('troll-fx'),
@@ -74,6 +84,7 @@ export class UI {
     this._giftBumpTimer = null;
     this._lastTimerText = '';
     this._fxTimers = new Set();
+    this.collection = {}; // shared reference to Game.collection (giftId -> times opened)
     this._initTrollSparks();
   }
 
@@ -139,11 +150,13 @@ export class UI {
   /* ----------------------------------------------------------- top-level */
 
   showTitle() {
+    this.hideCollection();
     this.el.title.classList.remove('is-hidden');
     this.el.hud.classList.add('is-hidden');
     this.el.playUi.classList.add('is-hidden');
     this.hideReward(true);
     this.hideSummary();
+    this._updateCollectionEntries();
     this.setBowCue(false);
     this.setSwipeGuide(false);
   }
@@ -346,6 +359,8 @@ export class UI {
         this.el.sumTiers.classList.remove('is-on');
       }
     }
+    this.hideCollection();
+    this._updateCollectionEntries();
     this.el.summary.classList.add('is-on');
     this.el.app.classList.add('is-summary');
   }
@@ -353,6 +368,102 @@ export class UI {
   hideSummary() {
     this.el.summary.classList.remove('is-on');
     this.el.app.classList.remove('is-summary');
+  }
+
+  /* ---------------------------------------------------------- showcase (展柜) */
+
+  /** Keep a reference to the game's persistent collection map (giftId -> count). */
+  setCollection(collection) {
+    this.collection = collection || {};
+    this._updateCollectionEntries();
+    if (this.isCollectionOpen()) this._renderCollection();
+  }
+
+  isCollectionOpen() {
+    return this.el.collection.classList.contains('is-on');
+  }
+
+  _collectionStats() {
+    const col = this.collection || {};
+    let owned = 0;
+    let draws = 0;
+    for (const g of GIFTS) {
+      const n = col[g.id] | 0;
+      if (n > 0) {
+        owned += 1;
+        draws += n;
+      }
+    }
+    return { owned, draws, total: GIFTS.length };
+  }
+
+  _updateCollectionEntries() {
+    const { owned, total } = this._collectionStats();
+    for (const el of document.querySelectorAll('[data-collection-count]')) {
+      el.textContent = `${owned}/${total}`;
+      el.classList.toggle('is-complete', total > 0 && owned >= total);
+    }
+  }
+
+  _renderCollection() {
+    const col = this.collection || {};
+    const { owned, draws, total } = this._collectionStats();
+    this.el.collectionOwned.textContent = String(owned);
+    if (this.el.collectionTotal) this.el.collectionTotal.textContent = String(total);
+    this.el.collectionDraws.textContent = String(draws);
+    this.el.collectionFill.style.width = `${total ? (owned / total) * 100 : 0}%`;
+    this.el.collectionFill.parentElement?.classList.toggle('is-complete', total > 0 && owned >= total);
+
+    // Rarest first, matching the summary card order.
+    const order = TIERS.slice().reverse();
+    const parts = [];
+    for (const tier of order) {
+      const gifts = GIFTS.filter((g) => g.tier === tier.key);
+      const ownedInTier = gifts.filter((g) => (col[g.id] | 0) > 0).length;
+      const cards = gifts.map((g) => {
+        const n = col[g.id] | 0;
+        const got = n > 0;
+        return (
+          `<article class="col-card ${got ? 'is-owned' : 'is-locked'}" data-tier="${tier.key}" data-id="${esc(g.id)}" aria-label="${got ? `${esc(g.name)}，已拥有 ${n} 件` : `未获得，${esc(tier.label)}礼物`}">` +
+          `<div class="col-card__art"><img src="assets/thumbs/${esc(g.id)}.webp" alt="" loading="lazy" decoding="async" draggable="false" /></div>` +
+          '<div class="col-card__meta">' +
+          `<span class="col-card__name">${got ? esc(g.name) : '？？？'}</span>` +
+          '<span class="col-card__foot">' +
+          `<span class="tier-chip tier-chip--${tier.key}">${esc(tier.tag)}</span>` +
+          `<span class="col-card__count">${got ? `×${n}` : '未获得'}</span>` +
+          '</span>' +
+          '</div>' +
+          '</article>'
+        );
+      });
+      parts.push(
+        `<section class="col-group" data-tier="${tier.key}">` +
+          '<div class="col-group__head">' +
+          `<span class="tier-chip tier-chip--${tier.key}">${esc(tier.tag)} · ${esc(tier.label)}</span>` +
+          `<span class="col-group__count">${ownedInTier} / ${gifts.length}</span>` +
+          '</div>' +
+          `<div class="col-group__grid">${cards.join('')}</div>` +
+          '</section>',
+      );
+    }
+    this.el.collectionBody.innerHTML = parts.join('');
+  }
+
+  showCollection(collection) {
+    if (collection) this.collection = collection;
+    this._renderCollection();
+    this.el.collectionBody.scrollTop = 0;
+    this.el.collection.classList.add('is-on');
+    this.el.collection.setAttribute('aria-hidden', 'false');
+    this.el.btnCollectionClose?.focus({ preventScroll: true });
+  }
+
+  hideCollection() {
+    const el = this.el.collection;
+    if (!el || !el.classList.contains('is-on')) return;
+    el.classList.remove('is-on');
+    el.setAttribute('aria-hidden', 'true');
+    if (el.contains(document.activeElement)) document.activeElement.blur();
   }
 
   /* ------------------------------------------------------------------ toast */

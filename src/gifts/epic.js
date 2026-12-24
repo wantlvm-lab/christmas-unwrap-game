@@ -321,66 +321,128 @@ export function buildMacBook() {
 export function buildPS5() {
   const group = new THREE.Group();
 
-  const coreMat = phys({ color: 0x07080a, metalness: 0.35, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.25 });
-  const wingMat = phys({ color: 0xf3f3f1, metalness: 0.02, roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.75, side: THREE.DoubleSide });
-  const darkMat = std({ color: 0x1a1c20, metalness: 0.5, roughness: 0.45, envMapIntensity: 0.7 });
+  const coreMat = phys({ color: 0x060708, metalness: 0.35, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.3 });
+  const wingMat = phys({ color: 0xf4f4f1, metalness: 0.02, roughness: 0.4, clearcoat: 0.3, clearcoatRoughness: 0.32, envMapIntensity: 0.7, side: THREE.DoubleSide });
+  const darkMat = std({ color: 0x16181c, metalness: 0.5, roughness: 0.42, envMapIntensity: 0.75 });
+  const slotMat = std({ color: 0x2d323a, metalness: 0.7, roughness: 0.3, envMapIntensity: 0.9 });
+  const btnMat = std({ color: 0x3c424b, metalness: 0.7, roughness: 0.3, envMapIntensity: 0.9 });
 
-  // black core
-  group.add(mk(rbox(0.16, 0.74, 0.25, 0.045, 4), coreMat, {}));
-  // disc slot: horizontal seam on the right side
-  group.add(mk(rbox(0.152, 0.006, 0.02, 0.002, 1), std({ color: 0x2c2f36, roughness: 0.4 }), { x: 0.008, y: -0.115, z: 0.113, cast: false }));
-  // power / eject buttons
-  group.add(mk(rbox(0.05, 0.008, 0.006, 0.002, 1), std({ color: 0x30343c, roughness: 0.35 }), { x: 0.02, y: -0.085, z: 0.127, cast: false }));
+  // --- glossy black core slab
+  const core = new THREE.Group();
+  group.add(core);
+  core.add(mk(rbox(0.132, 0.86, 0.34, 0.03, 5), coreMat, {}));
+  // PS5 wordmark on the upper front face
+  const logoTex = tex(256, 96, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#e9eef2';
+    ctx.font = 'italic 900 74px Arial, Helvetica, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('PS5', w / 2, h / 2 + 4);
+  });
+  core.add(
+    mk(
+      new THREE.PlaneGeometry(0.068, 0.0255),
+      std({ map: logoTex, transparent: true, metalness: 0.3, roughness: 0.35, envMapIntensity: 0.8, depthWrite: false }),
+      { y: 0.02, z: 0.1712, cast: false },
+    ),
+  );
+  // disc slot + eject button on the exposed waist of the front face
+  core.add(mk(rbox(0.058, 0.009, 0.006, 0.003, 1), slotMat, { x: 0.016, y: -0.115, z: 0.1705, cast: false }));
+  core.add(mk(rbox(0.018, 0.007, 0.006, 0.003, 1), std({ color: 0x0b0d10, metalness: 0.4, roughness: 0.5 }), { x: -0.03, y: -0.115, z: 0.1705, cast: false }));
+  core.add(mk(rbox(0.016, 0.016, 0.006, 0.004, 1), btnMat, { x: 0.036, y: -0.05, z: 0.1705, cast: false }));
 
-  // white curved wings: concave hourglass shells flanking the black core
-  const profile = [
-    [0.225, -0.475],
-    [0.258, -0.44],
-    [0.228, -0.35],
-    [0.182, -0.2],
-    [0.16, -0.04],
-    [0.172, 0.12],
-    [0.214, 0.28],
-    [0.265, 0.42],
-    [0.282, 0.475],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  const arc = 1.42;
-  for (const side of [-1, 1]) {
-    const phiStart = (side > 0 ? Math.PI / 2 : -Math.PI / 2) - arc / 2;
-    const g = new THREE.LatheGeometry(profile, 26, phiStart, arc);
-    g.scale(0.8, 1, 1);
+  // --- white wings: parametric hourglass shells with real thickness (outer + inner skin, rims & edge caps)
+  const Y_BOT = -0.47;
+  const Y_TOP = 0.48;
+  const L_CTRL = [0.2, 0.265, 0.3, 0.26, 0.19, 0.14, 0.125, 0.14, 0.19, 0.26, 0.305, 0.31, 0.25];
+  const X_CTRL = [0.096, 0.106, 0.111, 0.104, 0.092, 0.086, 0.083, 0.085, 0.091, 0.102, 0.11, 0.112, 0.104];
+  const WT = 0.026;
+  const cr = (p0, p1, p2, p3, f) => 0.5 * (2 * p1 + (-p0 + p2) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (-p0 + 3 * p1 - 3 * p2 + p3) * f * f * f);
+  const ctrl = (arr) => (y) => {
+    const tt = Math.min(11.9999, Math.max(0, ((y - Y_BOT) / (Y_TOP - Y_BOT)) * 12));
+    const i = Math.floor(tt);
+    const f = tt - i;
+    const c = (k) => arr[Math.max(0, Math.min(12, k))];
+    return cr(c(i - 1), c(i), c(i + 1), c(i + 2), f);
+  };
+  const Lof = ctrl(L_CTRL);
+  const Xof = ctrl(X_CTRL);
+  const gridGeo = (rows, cols, fn) => {
+    const pos = new Float32Array(rows * cols * 3);
+    let k = 0;
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < cols; j++) {
+        const p = fn(i / (rows - 1), j / (cols - 1));
+        pos[k++] = p[0];
+        pos[k++] = p[1];
+        pos[k++] = p[2];
+      }
+    }
+    const idx = [];
+    for (let i = 0; i < rows - 1; i++) {
+      for (let j = 0; j < cols - 1; j++) {
+        const a = i * cols + j;
+        const b = a + cols;
+        const c = a + 1;
+        const d = b + 1;
+        idx.push(a, b, c, b, d, c);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(idx);
     g.computeVertexNormals();
-    group.add(mk(g, wingMat, {}));
+    return g;
+  };
+  const surf = (s, inner) => (u, v) => {
+    const y = Y_BOT + (Y_TOP - Y_BOT) * u;
+    const w = 2 * v - 1;
+    const L = Lof(y);
+    const bulge = 0.012 + 0.035 * L;
+    return [s * (Xof(y) + bulge * (1 - w * w) - (inner ? WT : 0)), y, w * L];
+  };
+  for (const s of [1, -1]) {
+    const wing = new THREE.Group();
+    wing.add(mk(gridGeo(44, 22, surf(s, false)), wingMat, {}));
+    wing.add(mk(gridGeo(44, 22, surf(s, true)), wingMat, {}));
+    wing.add(mk(gridGeo(2, 22, (u, v) => surf(s, u > 0.5)(1, v)), wingMat, {}));
+    wing.add(mk(gridGeo(2, 22, (u, v) => surf(s, u > 0.5)(0, v)), wingMat, {}));
+    wing.add(mk(gridGeo(44, 2, (u, v) => surf(s, v > 0.5)(u, 1)), wingMat, {}));
+    wing.add(mk(gridGeo(44, 2, (u, v) => surf(s, v > 0.5)(u, 0)), wingMat, {}));
+    group.add(wing);
   }
 
-  // glowing ice-blue LED strips between core and wings
-  const ledMat = basic({ color: 0x7fe6ff, toneMapped: false });
-  for (const side of [-1, 1]) {
-    group.add(mk(rbox(0.008, 0.62, 0.01, 0.004, 1), ledMat, { x: side * 0.078, y: 0, z: 0.105, cast: false }));
-    const gl = glowSprite('#6fdcff', 0.62, 0.42);
-    gl.position.set(side * 0.085, 0, 0.14);
-    group.add(gl);
-    side === 1 ? group.userData.glowR = gl : (group.userData.glowL = gl);
+  // --- ice-blue LED light strips in the front channel + soft bloom
+  const ledMat = basic({ color: 0x86eaff, toneMapped: false });
+  const glows = [];
+  for (const s of [1, -1]) {
+    core.add(mk(rbox(0.007, 0.56, 0.007, 0.003, 1), ledMat, { x: s * 0.052, y: 0, z: 0.166, cast: false }));
+    for (const gy of [-0.16, 0.0, 0.16]) {
+      const g = glowSprite('#6fdcff', 0.3, 0.34);
+      g.position.set(s * 0.056, gy, 0.185);
+      core.add(g);
+      glows.push(g);
+    }
   }
-  const topGlow = glowSprite('#6fdcff', 0.5, 0.36);
-  topGlow.position.set(0, 0.0, -0.14);
-  group.add(topGlow);
+  const topGlow = glowSprite('#6fdcff', 0.42, 0.3);
+  topGlow.position.set(0, 0.345, 0.172);
+  core.add(topGlow);
 
-  // stand
-  group.add(mk(cyl(0.12, 0.16, 0.03, 36), darkMat, { y: -0.455 }));
-  group.add(mk(cyl(0.06, 0.075, 0.03, 24), darkMat, { y: -0.432 }));
+  // --- round black base + short pedestal
+  group.add(mk(cyl(0.185, 0.2, 0.02, 56), darkMat, { y: -0.488 }));
+  group.add(mk(torus(0.185, 0.008, 8, 56), std({ color: 0x2c3036, metalness: 0.85, roughness: 0.3, envMapIntensity: 1.0 }), { y: -0.48, rx: Math.PI / 2, cast: false }));
+  group.add(mk(rbox(0.11, 0.024, 0.15, 0.012, 2), darkMat, { y: -0.47 }));
 
-  group.position.y = 0.02;
+  group.position.y = 0.03;
   group.rotation.y = -0.5;
+  group.scale.setScalar(1.06);
 
   group.userData.tick = (dt, t) => {
-    const k = 0.55 + 0.12 * Math.sin(t * 2.8);
-    ledMat.color.setHSL(0.535, 1, k + 0.05);
-    const o = 0.32 + 0.14 * Math.sin(t * 2.8);
-    group.userData.glowL.material.opacity = o;
-    group.userData.glowR.material.opacity = o;
-    topGlow.material.opacity = o * 0.8;
-    ledMat.color.multiplyScalar(1.35);
+    const k = 0.58 + 0.14 * Math.sin(t * 2.8);
+    ledMat.color.setHSL(0.535, 1, k);
+    for (let i = 0; i < glows.length; i++) glows[i].material.opacity = 0.26 + 0.12 * Math.sin(t * 2.8 + (i % 3) * 0.4);
+    topGlow.material.opacity = 0.22 + 0.1 * Math.sin(t * 2.8 + 1);
   };
   return group;
 }

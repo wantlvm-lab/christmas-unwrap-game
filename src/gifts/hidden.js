@@ -1,5 +1,6 @@
 // HIDDEN 隐藏款 — Starship catch, 10 BTC cold wallet, 24K golden poop.
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
   MAT,
   TAU,
@@ -21,213 +22,138 @@ import {
   torus,
 } from './materials.js';
 
-/* -------------------------------------------------- SpaceX 星舰飞船 */
+/* -------------------------------------------------- SpaceX 星舰飞船（Block 3 飞船本体，现成模型） */
 
-export function buildStarship() {
+const STARSHIP_HEIGHT_M = 53.1; // Block 3 飞船真实高度（米）
+const STARSHIP_TARGET_H = 1.24; // 礼盒中的本地高度
+
+export function buildStarship(assets) {
   const group = new THREE.Group();
-  const world = new THREE.Group();
-  group.add(world);
+  const ship = new THREE.Group();
+  group.add(ship);
 
-  const steel = std({ color: 0xd9dfe4, metalness: 1, roughness: 0.14, envMapIntensity: 1.55 });
-  const steelDim = std({ color: 0xaab1b8, metalness: 0.95, roughness: 0.32, envMapIntensity: 1.1 });
-  const darkMetal = std({ color: 0x30343a, metalness: 0.85, roughness: 0.45, envMapIntensity: 0.85 });
-  const towerMat = std({ color: 0x474c54, metalness: 0.8, roughness: 0.52, envMapIntensity: 0.8 });
-  const blackMatte = std({ color: 0x0d0e10, metalness: 0.25, roughness: 0.86, envMapIntensity: 0.5 });
-  const tileMat = std({ color: 0x0c0d10, metalness: 0.2, roughness: 0.88, envMapIntensity: 0.45, side: THREE.DoubleSide });
-  const stainlessDS = std({ color: 0xd9dfe4, metalness: 1, roughness: 0.16, envMapIntensity: 1.5, side: THREE.DoubleSide });
-
-  const stack = new THREE.Group();
-  world.add(stack);
-
-  // booster (Super Heavy): y -0.26 .. 0.14
-  stack.add(mk(cyl(0.085, 0.085, 0.4, 36), steel, { y: -0.06 }));
-  // ship: y 0.14 .. 0.36
-  stack.add(mk(cyl(0.085, 0.085, 0.22, 36), steel, { y: 0.25 }));
-  // hot-stage ring
-  stack.add(mk(cyl(0.088, 0.088, 0.02, 36), darkMetal, { y: 0.14 }));
-
-  // common dome / barrel seams
-  for (const y of [-0.205, -0.125, -0.045, 0.035, 0.105, 0.195, 0.275, 0.33]) {
-    stack.add(mk(torus(0.0858, 0.0022, 6, 36), steelDim, { y, cast: false }));
+  const src = assets && assets.gifts && assets.gifts.starshipShip;
+  if (src) {
+    // 现成模型：Clarence365「SpaceX Starship Block 3」（CC BY 4.0，经 uchusen-rockets 精简并拆出飞船）
+    const model = cloneSkinned(src);
+    const tuned = new Set();
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.receiveShadow = false;
+      o.frustumCulled = false;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m || tuned.has(m)) continue;
+        tuned.add(m);
+        if (/steel/i.test(m.name)) m.envMapIntensity = 1.5;
+        else if (/engine-metal/i.test(m.name)) m.envMapIntensity = 1.2;
+        else if (/tile/i.test(m.name)) m.envMapIntensity = 0.85;
+      }
+    });
+    const S = STARSHIP_TARGET_H / STARSHIP_HEIGHT_M;
+    model.scale.setScalar(S);
+    model.position.set(0, -STARSHIP_TARGET_H / 2, 0);
+    ship.add(model);
+    // 黑瓦隔热面朝左前方，不锈钢一侧朝右前方（模型自身黑瓦中心在方位角 +35°）
+    ship.rotation.y = -2.18;
+  } else {
+    // 应急占位：模型资源缺失时仍显示一枚不锈钢飞船
+    const steel = std({ color: 0xdde3e8, metalness: 1, roughness: 0.16, envMapIntensity: 1.7 });
+    const hull = mk(cyl(0.105, 0.105, 0.86, 28), steel, { y: -0.25 });
+    const nose = mk(
+      lathe(
+        [
+          [0.0001, 0.46],
+          [0.05, 0.36],
+          [0.085, 0.24],
+          [0.1, 0.12],
+          [0.105, 0.0],
+        ],
+        28,
+      ),
+      steel,
+      { y: 0.18 },
+    );
+    ship.add(hull, nose);
   }
 
-  // nose ogive (y 0.355 .. 0.53)
-  const nosePts = [];
-  const NOSE_N = 14;
-  for (let i = 0; i <= NOSE_N; i++) {
-    const t = i / NOSE_N;
-    const r = 0.0866 * Math.pow(Math.max(0, 1 - Math.pow(t, 1.7)), 0.58);
-    nosePts.push([Math.max(0.0006, r), 0.355 + t * 0.175]);
-  }
-  stack.add(mk(lathe(nosePts, 36), stainlessDS, {}));
-
-  // heat-shield tiles on the back (-z) half of ship + nose
-  const tileCyl = new THREE.CylinderGeometry(0.0868, 0.0868, 0.218, 24, 1, true, Math.PI / 2, Math.PI);
-  stack.add(mk(tileCyl, tileMat, { y: 0.25, cast: false }));
-  const noseTilePts = nosePts.map(([r, y]) => [Math.max(0.0004, r * 1.012), y]);
-  stack.add(mk(lathe(noseTilePts, 20, Math.PI / 2, Math.PI), tileMat, { cast: false }));
-
-  // grid fins (waffle texture)
-  const waffleTex = tex(64, 64, (ctx, w, h) => {
-    ctx.fillStyle = '#1a1d21';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#5b626b';
-    ctx.lineWidth = 3;
-    for (let i = 0; i <= 4; i++) {
-      const p = (i / 4) * w;
-      ctx.beginPath();
-      ctx.moveTo(p, 0);
-      ctx.lineTo(p, h);
-      ctx.moveTo(0, p);
-      ctx.lineTo(w, p);
-      ctx.stroke();
-    }
-  });
-  const finMat = std({ map: waffleTex, metalness: 0.75, roughness: 0.48, envMapIntensity: 0.9 });
-  const finGeo = rbox(0.06, 0.04, 0.012, 0.004, 1);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU + Math.PI / 4;
-    const fin = new THREE.Group();
-    fin.position.set(Math.cos(a) * 0.112, 0.075, Math.sin(a) * 0.112);
-    fin.rotation.y = -a;
-    fin.add(mk(finGeo, finMat, {}));
-    fin.add(mk(rbox(0.012, 0.044, 0.016, 0.004, 1), darkMetal, { x: -0.034 }));
-    stack.add(fin);
-  }
-
-  // flaps: front pair near nose base, rear pair mid-ship
-  const flapMat = std({ color: 0x121316, metalness: 0.35, roughness: 0.72, envMapIntensity: 0.55 });
-  for (const sx of [-1, 1]) {
-    stack.add(mk(rbox(0.058, 0.105, 0.01, 0.004, 1), flapMat, { x: sx * 0.107, y: 0.39, z: 0, rz: -sx * 0.42 }));
-    stack.add(mk(rbox(0.075, 0.13, 0.01, 0.004, 1), flapMat, { x: sx * 0.112, y: 0.195, z: 0, rz: sx * 0.1 }));
-  }
-  // belly flaps on tile side (-z)
-  stack.add(mk(rbox(0.11, 0.1, 0.01, 0.004, 1), flapMat, { y: 0.39, z: -0.105, rx: -0.38 }));
-  stack.add(mk(rbox(0.13, 0.12, 0.01, 0.004, 1), flapMat, { y: 0.19, z: -0.108, rx: 0.08 }));
-
-  // --- engines (Raptor cluster seen from below)
-  const bellMat = std({ color: 0x3a3f46, metalness: 0.9, roughness: 0.32, side: THREE.DoubleSide, envMapIntensity: 0.9, emissive: new THREE.Color(0x0a1c30), emissiveIntensity: 0.7 });
-  const bellOuter = new THREE.CylinderGeometry(0.011, 0.021, 0.042, 10, 1, true);
-  const bellInner = new THREE.CylinderGeometry(0.008, 0.015, 0.03, 10, 1, true);
-  stack.add(mk(cyl(0.085, 0.085, 0.022, 36), darkMetal, { y: -0.268 }));
-  stack.add(mk(cyl(0.08, 0.08, 0.006, 36), blackMatte, { y: -0.278 }));
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * TAU;
-    stack.add(mk(bellOuter, bellMat, { x: Math.cos(a) * 0.058, y: -0.296, z: Math.sin(a) * 0.058 }));
-  }
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * TAU + 0.4;
-    stack.add(mk(bellInner, bellMat, { x: Math.cos(a) * 0.026, y: -0.29, z: Math.sin(a) * 0.026 }));
-  }
-
-  // --- blue exhaust plume
+  // --- 6 台猛禽发动机的蓝色尾焰
+  const baseY = -STARSHIP_TARGET_H / 2;
+  const flameY = baseY + 0.008;
   const flamePts = [
-    [0.0, -0.23],
-    [0.016, -0.18],
-    [0.034, -0.12],
-    [0.052, -0.06],
-    [0.06, -0.02],
-    [0.056, 0.01],
+    [0.001, -0.32],
+    [0.018, -0.25],
+    [0.044, -0.17],
+    [0.074, -0.095],
+    [0.094, -0.04],
+    [0.102, 0.0],
   ];
-  const flameMat = basic({ color: 0x4fa8ff, transparent: true, opacity: 0.66, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  const flame = mk(lathe(flamePts, 24), flameMat, { y: -0.29 });
-  stack.add(flame);
+  const flameMat = basic({ color: 0x3f9bff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const flame = mk(lathe(flamePts, 28), flameMat, { y: flameY });
+  group.add(flame);
+  const midPts = [
+    [0.0008, -0.245],
+    [0.016, -0.19],
+    [0.038, -0.128],
+    [0.064, -0.062],
+    [0.078, -0.016],
+    [0.083, 0.0],
+  ];
+  const midMat = basic({ color: 0x8fd0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const midFlame = mk(lathe(midPts, 24), midMat, { y: flameY });
+  group.add(midFlame);
   const corePts = [
-    [0.0, -0.15],
-    [0.014, -0.11],
-    [0.024, -0.06],
-    [0.032, -0.02],
-    [0.03, 0.008],
+    [0.0008, -0.155],
+    [0.013, -0.11],
+    [0.03, -0.064],
+    [0.05, -0.024],
+    [0.06, 0.004],
   ];
-  const coreMat = basic({ color: 0xdff2ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  const core = mk(lathe(corePts, 20), coreMat, { y: -0.29 });
-  stack.add(core);
-  const flameGlow = glowSprite('#6fb8ff', 0.5, 0.7);
-  flameGlow.position.set(0, -0.37, 0);
-  stack.add(flameGlow);
-  const flameGlow2 = glowSprite('#bfe2ff', 0.26, 0.75);
-  flameGlow2.position.set(0, -0.31, 0);
-  stack.add(flameGlow2);
+  const coreMat = basic({ color: 0xeef7ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const core = mk(lathe(corePts, 20), coreMat, { y: flameY });
+  group.add(core);
+  const flameGlow = glowSprite('#4f9fff', 0.95, 0.55);
+  flameGlow.position.set(0, flameY - 0.17, 0);
+  group.add(flameGlow);
+  const flameGlow2 = glowSprite('#a8d8ff', 0.56, 0.62);
+  flameGlow2.position.set(0, flameY - 0.03, 0);
+  group.add(flameGlow2);
+  const flameGlow3 = glowSprite('#ffffff', 0.3, 0.55);
+  flameGlow3.position.set(0, baseY, 0);
+  group.add(flameGlow3);
 
-  // --- launch tower (x = 0.30)
-  const TX = 0.3;
-  const tower = new THREE.Group();
-  world.add(tower);
-  const postGeo = rbox(0.009, 0.79, 0.009, 0.002, 1);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) tower.add(mk(postGeo, towerMat, { x: TX + sx * 0.036, y: -0.03, z: sz * 0.036 }));
-  for (let i = 0; i < 10; i++) {
-    const y = -0.405 + i * 0.082;
-    tower.add(mk(rbox(0.08, 0.007, 0.007, 0.002, 1), towerMat, { x: TX, y, z: 0.036 }));
-    tower.add(mk(rbox(0.08, 0.007, 0.007, 0.002, 1), towerMat, { x: TX, y, z: -0.036 }));
-    tower.add(mk(rbox(0.007, 0.007, 0.08, 0.002, 1), towerMat, { x: TX + 0.036, y, z: 0 }));
-    tower.add(mk(rbox(0.007, 0.007, 0.08, 0.002, 1), towerMat, { x: TX - 0.036, y, z: 0 }));
-    // diagonals on front/back faces
-    const dz = i % 2 ? 1 : -1;
-    tower.add(mk(rbox(0.115, 0.006, 0.006, 0.002, 1), towerMat, { x: TX, y: y + 0.041, z: 0.036, rz: dz * 0.71 }));
-    tower.add(mk(rbox(0.115, 0.006, 0.006, 0.002, 1), towerMat, { x: TX, y: y + 0.041, z: -0.036, rz: -dz * 0.71 }));
-  }
-  // tower cap / lightning rod + crane arm
-  tower.add(mk(rbox(0.095, 0.016, 0.095, 0.004, 1), towerMat, { x: TX, y: 0.345 }));
-  tower.add(mk(cyl(0.004, 0.007, 0.11, 8), darkMetal, { x: TX, y: 0.405 }));
-  tower.add(mk(rbox(0.17, 0.014, 0.014, 0.004, 1), towerMat, { x: TX + 0.07, y: 0.33 }));
-  tower.add(mk(rbox(0.012, 0.05, 0.05, 0.003, 1), towerMat, { x: TX + 0.15, y: 0.305 }));
-  // base platform
-  tower.add(mk(rbox(0.16, 0.022, 0.17, 0.008, 2), darkMetal, { x: TX, y: -0.425 }));
-  tower.add(mk(rbox(0.02, 0.03, 0.02, 0.004, 1), blackMatte, { x: TX + 0.05, y: -0.408, z: 0.06 }));
-
-  // --- chopstick arms gripping the booster at y = 0.075
-  const armMat = std({ color: 0x3c4149, metalness: 0.82, roughness: 0.42, envMapIntensity: 0.95 });
-  tower.add(mk(rbox(0.105, 0.085, 0.13, 0.012, 2), darkMetal, { x: TX, y: 0.075 }));
-  for (const sz of [-1, 1]) {
-    const arm = mk(rbox(0.35, 0.028, 0.024, 0.007, 2), armMat, { x: TX - 0.175, y: 0.075, z: sz * 0.104 });
-    tower.add(arm);
-    tower.add(mk(rbox(0.06, 0.036, 0.028, 0.008, 2), blackMatte, { x: -0.026, y: 0.075, z: sz * 0.103 }));
-    // hinge pin + piston detail at the tower end
-    tower.add(mk(cyl(0.014, 0.014, 0.032, 12), darkMetal, { x: TX - 0.02, y: 0.075, z: sz * 0.104, rx: Math.PI / 2 }));
-  }
-  // tower beacon light
-  const beaconMat = basic({ color: 0xff5a4a, toneMapped: false });
-  world.add(mk(sph(0.012, 10, 8), beaconMat, { x: TX, y: 0.465, z: 0 }));
-  const beaconGlow = glowSprite('#ff5a4a', 0.22, 0.6);
-  beaconGlow.position.set(TX, 0.465, 0);
-  world.add(beaconGlow);
-
-  // blue halo
-  const blueHalo = glowSprite('#5fa8ff', 1.15, 0.22);
-  blueHalo.position.set(0.06, 0.0, -0.3);
-  world.add(blueHalo);
-
-  world.position.set(-0.13, 0.0, 0);
-  world.scale.setScalar(0.93);
-  world.rotation.y = 0.38;
+  const blueHalo = halo('#5fa8ff', 1.5, 0.22);
+  blueHalo.position.set(0, -0.04, -0.35);
+  group.add(blueHalo);
 
   let emitAcc = 0;
   group.userData.tick = (dt, t, env) => {
-    const f = 1 + Math.sin(t * 43) * 0.09 + Math.sin(t * 27 + 1.3) * 0.06;
-    flame.scale.set(1 + Math.sin(t * 31) * 0.06, f, 1 + Math.cos(t * 37) * 0.06);
-    core.scale.set(1 + Math.sin(t * 39 + 0.7) * 0.08, 1 + Math.sin(t * 51) * 0.08, 1 + Math.cos(t * 33) * 0.08);
-    flameMat.opacity = 0.58 + 0.16 * Math.sin(t * 47);
-    coreMat.opacity = 0.72 + 0.2 * Math.sin(t * 53 + 0.5);
-    flameGlow.material.opacity = 0.55 + 0.2 * Math.sin(t * 41);
-    flameGlow2.material.opacity = 0.6 + 0.25 * Math.sin(t * 49 + 0.8);
-    const b = Math.sin(t * 5.2) > 0.55 ? 1 : 0.12;
-    beaconMat.color.setRGB(b, 0.35 * b, 0.3 * b);
-    beaconGlow.material.opacity = 0.6 * b;
+    const f = 1 + Math.sin(t * 43) * 0.08 + Math.sin(t * 27 + 1.3) * 0.05;
+    flame.scale.set(1 + Math.sin(t * 31) * 0.05, f, 1 + Math.cos(t * 37) * 0.05);
+    midFlame.scale.set(1 + Math.sin(t * 35 + 0.5) * 0.06, 1 + Math.sin(t * 47) * 0.07, 1 + Math.cos(t * 33 + 0.4) * 0.06);
+    core.scale.set(1 + Math.sin(t * 39 + 0.7) * 0.08, 1 + Math.sin(t * 51) * 0.09, 1 + Math.cos(t * 33) * 0.08);
+    flameMat.opacity = 0.44 + 0.12 * Math.sin(t * 47);
+    midMat.opacity = 0.48 + 0.14 * Math.sin(t * 41 + 1.1);
+    coreMat.opacity = 0.78 + 0.16 * Math.sin(t * 53 + 0.5);
+    flameGlow.material.opacity = 0.42 + 0.16 * Math.sin(t * 41);
+    flameGlow2.material.opacity = 0.5 + 0.2 * Math.sin(t * 49 + 0.8);
+    flameGlow3.material.opacity = 0.45 + 0.18 * Math.sin(t * 57 + 0.3);
+    blueHalo.material.opacity = 0.18 + 0.06 * Math.sin(t * 2.1);
 
     if (env && env.sparkles) {
       emitAcc += dt;
-      const step = 0.055;
-      while (emitAcc > step) {
-        emitAcc -= step;
+      const stepS = 0.05;
+      while (emitAcc > stepS) {
+        emitAcc -= stepS;
         const a = Math.random() * TAU;
-        const rr = Math.random() * 0.07;
-        emitLocal(env, stack, Math.cos(a) * rr, -0.42 - Math.random() * 0.08, Math.sin(a) * rr, {
+        const rr = Math.random() * 0.09;
+        emitLocal(env, group, Math.cos(a) * rr, baseY - 0.04 - Math.random() * 0.12, Math.sin(a) * rr, {
           count: 1,
           colors: ['#7fc4ff', '#bfe4ff', '#4f9dff', '#ffffff'],
           speed: 0.22,
-          up: 0.12,
+          up: 0.1,
           spread: 0.14,
-          life: 0.85,
+          life: 0.9,
           size: 0.12,
           gravity: 0.85,
           drag: 0.15,

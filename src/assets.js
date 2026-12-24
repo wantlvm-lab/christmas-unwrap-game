@@ -2,14 +2,19 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { DECOR_ORNAMENT_TEX, WRAP_DESIGNS } from './data.js';
 
-// Poly Haven CC0 scanned models (public/assets/gifts/...)
+// Gift models bundled in public/assets/gifts/...
+//   Poly Haven CC0 scans: apple, sweetpotato, camera, coal
+//   CC BY 4.0 third-party GLBs (meshopt-compressed): starshipShip, cybertruck — see CREDITS.md
 const GIFT_MODELS = {
   apple: 'assets/gifts/apple/food_apple_01_1k.gltf',
   sweetpotato: 'assets/gifts/sweetpotato/sweet_potato_1k.gltf',
   camera: 'assets/gifts/camera/Camera_01_1k.gltf',
   coal: 'assets/gifts/coal/rock_07_1k.gltf',
+  starshipShip: 'assets/gifts/starship/starship-v3-ship.glb',
+  cybertruck: 'assets/gifts/cybertruck/cybertruck.glb',
 };
 
 export function loadAssets(renderer, onProgress) {
@@ -17,6 +22,7 @@ export function loadAssets(renderer, onProgress) {
   const texLoader = new THREE.TextureLoader(manager);
   const rgbeLoader = new RGBELoader(manager);
   const gltfLoader = new GLTFLoader(manager);
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder); // starship / cybertruck GLBs use EXT_meshopt_compression
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   let progressCb = onProgress || (() => {});
@@ -68,7 +74,7 @@ export function loadAssets(renderer, onProgress) {
 
   const jobs = {};
 
-  jobs.hdri = loadHdr('assets/hdri/christmas_studio_01_2k.hdr');
+  jobs.hdri = loadHdr('assets/hdri/christmas_studio_01_1k.hdr');
 
   jobs.wrap = Promise.all(
     WRAP_DESIGNS.map((d) =>

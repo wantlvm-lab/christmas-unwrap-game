@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import {
   GAME_CONFIG,
+  GIFTS,
   RARITY_LABELS,
   WRAP_DESIGNS,
-  rollGift,
+  createGiftBag,
   shuffle,
 } from './data.js';
 import { BASE_Y, PD, GiftBox } from './giftBox.js';
@@ -63,6 +64,8 @@ export class Game {
 
     this.state = 'boot';
     this.designBag = [];
+    this._bag = []; // shuffled gift bag for the current round (no repeats within a round)
+    this.collection = this._loadCollection(); // giftId -> total times ever opened (persisted)
     this.currentGift = null;
     this._lastGiftId = null;
     this._lastDesignId = null;
@@ -135,8 +138,9 @@ export class Game {
     this.ui.hideSummary();
 
     this.designBag = [];
+    this._bag = [];
     this.currentGift = null;
-    this._lastGiftId = null;
+    // _lastGiftId is intentionally kept across rounds so a new round never starts on the previous round's last gift.
     this._lastDesignId = null;
     this.giftIndex = 0;
     this.opened = 0;
@@ -166,7 +170,8 @@ export class Game {
   }
 
   _nextGift() {
-    const gift = rollGift(Math.random, this._lastGiftId);
+    if (!this._bag.length) this._bag = createGiftBag(Math.random, this._lastGiftId);
+    const gift = this._bag.shift();
     this._lastGiftId = gift.id;
     return gift;
   }
@@ -384,6 +389,7 @@ export class Game {
     });
     this.audio.chime(r);
     this.audio.sparkle(3 + r * 2);
+    this._recordGift(gift);
 
     this.totals.giftPoints += g.points;
     this.totals.speedPoints += g.speedBonus;
@@ -525,6 +531,39 @@ export class Game {
     } catch (err) {
       /* storage may be unavailable in private mode */
     }
+  }
+
+  /* ------------------------------------------------------------- collection */
+
+  _loadCollection() {
+    try {
+      const raw = window.localStorage.getItem(GAME_CONFIG.COLLECTION_KEY);
+      const data = raw ? JSON.parse(raw) : null;
+      const out = {};
+      if (data && typeof data === 'object') {
+        for (const g of GIFTS) {
+          const n = data[g.id];
+          if (Number.isFinite(n) && n > 0) out[g.id] = Math.floor(n);
+        }
+      }
+      return out;
+    } catch (err) {
+      return {};
+    }
+  }
+
+  _saveCollection() {
+    try {
+      window.localStorage.setItem(GAME_CONFIG.COLLECTION_KEY, JSON.stringify(this.collection));
+    } catch (err) {
+      /* storage may be unavailable in private mode */
+    }
+  }
+
+  _recordGift(gift) {
+    if (!gift) return;
+    this.collection[gift.id] = (this.collection[gift.id] || 0) + 1;
+    this._saveCollection();
   }
 
   _cleanupOrnament() {
