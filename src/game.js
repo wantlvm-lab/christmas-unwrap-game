@@ -56,6 +56,7 @@ export class Game {
     this.collectFrom = new THREE.Vector3();
     this.revealTimer = 0;
     this.cardShown = false;
+    this._rewardAge = 0;
 
     this.dragMode = null; // 'ribbon' | 'paper' | 'lid' | null
     this.dragging = false;
@@ -329,7 +330,9 @@ export class Game {
     const g = this.currentGain;
     if (!g) return;
     this.cardShown = true;
+    this._rewardAge = 0;
     this.state = 'reveal';
+    this.stage.canvas.style.cursor = 'pointer';
     const gift = g.gift;
     this.ui.showReward({
       gift,
@@ -351,8 +354,10 @@ export class Game {
   collect() {
     if (this.state !== 'reveal' || !this.cardShown) return;
     this.cardShown = false;
+    this._rewardAge = 0;
     this.state = 'collecting';
     this.collectT = 0;
+    this.stage.canvas.style.cursor = 'default';
     this.audio.collect();
     this.ui.hideReward();
     this.opened += 1;
@@ -372,6 +377,12 @@ export class Game {
         gravity: 0.25,
       });
     }
+  }
+
+  collectFromScreen() {
+    if (this.state !== 'reveal' || !this.cardShown || this._rewardAge < 0.22) return false;
+    this.collect();
+    return true;
   }
 
   /* -------------------------------------------------------------- time / end */
@@ -581,12 +592,17 @@ export class Game {
       this.stage.canvas.style.cursor = hit ? 'grab' : 'default';
     } else if (this.dragging) {
       this.stage.canvas.style.cursor = 'grabbing';
-    } else if (this.stage.canvas.style.cursor !== 'default' && this.state !== 'reveal') {
+    } else if (this.state === 'reveal' && this.cardShown) {
+      this.stage.canvas.style.cursor = 'pointer';
+    } else if (this.stage.canvas.style.cursor !== 'default') {
       this.stage.canvas.style.cursor = 'default';
     }
   }
 
   pointerDown(x, y) {
+    if (this.state === 'reveal' && this.cardShown) {
+      return this.collectFromScreen();
+    }
     if (this.state === 'title') {
       if (this.box.hitBow(this._ray(x, y))) {
         this.audio.unlock();
@@ -881,6 +897,8 @@ export class Game {
         if (this.state === 'burst') {
           this.revealTimer += dt;
           if (this.revealTimer >= 1.4) this._showReward();
+        } else if (this.state === 'reveal' && this.cardShown) {
+          this._rewardAge += dt;
         }
       } else if (this.state === 'collecting') {
         this.collectT += dt;

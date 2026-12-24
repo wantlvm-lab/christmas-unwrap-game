@@ -1126,6 +1126,7 @@ button:focus-visible {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
+  cursor: pointer;
   transform: translate(-50%, 0) scale(1);
 }
 
