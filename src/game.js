@@ -1,4 +1,4 @@
-// Round flow: title -> 3 gifts (swipe ribbon -> tear paper -> open lid -> burst -> reveal -> collect) -> summary.
+// Round flow: title -> 60s endless gifts (swipe ribbon -> tear paper -> open lid -> burst -> reveal -> collect) -> summary.
 import * as THREE from 'three';
 import {
   GAME_CONFIG,
@@ -35,15 +35,19 @@ export class Game {
     this.raycaster = new THREE.Raycaster();
 
     this.state = 'boot';
-    this.gifts = [];
-    this.designs = [];
+    this.giftBag = [];
+    this.designBag = [];
+    this.currentGift = null;
+    this._lastGiftId = null;
+    this._lastDesignId = null;
     this.giftIndex = 0;
     this.opened = 0;
+    this.legendaryCount = 0;
     this.score = 0;
     this.timeLeft = GAME_CONFIG.ROUND_SECONDS;
     this.timerRunning = false;
     this.giftElapsed = 0;
-    this.totals = { giftPoints: 0, speedPoints: 0, timeBonus: 0 };
+    this.totals = { giftPoints: 0, speedPoints: 0 };
     this.currentGain = null;
 
     this.ornament = null;
@@ -99,15 +103,19 @@ export class Game {
     this.ui.hideTitle();
     this.ui.hideSummary();
 
-    this.gifts = pickWeightedUnique(ORNAMENTS, GAME_CONFIG.GIFTS_PER_ROUND);
-    this.designs = shuffle(WRAP_DESIGNS);
+    this.giftBag = [];
+    this.designBag = [];
+    this.currentGift = null;
+    this._lastGiftId = null;
+    this._lastDesignId = null;
     this.giftIndex = 0;
     this.opened = 0;
+    this.legendaryCount = 0;
     this.score = 0;
     this.timeLeft = GAME_CONFIG.ROUND_SECONDS;
     this.timerRunning = false;
     this.giftElapsed = 0;
-    this.totals = { giftPoints: 0, speedPoints: 0, timeBonus: 0 };
+    this.totals = { giftPoints: 0, speedPoints: 0 };
     this.currentGain = null;
     this.dragMode = null;
     this.dragging = false;
@@ -118,6 +126,7 @@ export class Game {
     this._lidHovering = false;
 
     this.ui.showHud();
+    this.ui.setOpenedCount(0);
     this.ui.setScore(0);
     this.ui.setTimer(this.timeLeft);
     this.stage.setViewMode('play');
@@ -125,9 +134,35 @@ export class Game {
     this._beginGift();
   }
 
+  _nextGift() {
+    if (!this.giftBag.length) {
+      this.giftBag = pickWeightedUnique(ORNAMENTS, ORNAMENTS.length);
+      // Avoid immediate back-to-back duplicate when a fresh bag starts
+      if (this.giftBag.length > 1 && this.giftBag[0].id === this._lastGiftId) {
+        this.giftBag.push(this.giftBag.shift());
+      }
+    }
+    const gift = this.giftBag.shift();
+    this._lastGiftId = gift.id;
+    return gift;
+  }
+
+  _nextDesign() {
+    if (!this.designBag.length) {
+      this.designBag = shuffle(WRAP_DESIGNS);
+      if (this.designBag.length > 1 && this.designBag[0].id === this._lastDesignId) {
+        this.designBag.push(this.designBag.shift());
+      }
+    }
+    const design = this.designBag.shift();
+    this._lastDesignId = design.id;
+    return design;
+  }
+
   _beginGift() {
     this.giftElapsed = 0;
     this.currentGain = null;
+    this.currentGift = this._nextGift();
     this.cardShown = false;
     this.revealTimer = 0;
     this.collectT = 0;
@@ -143,11 +178,11 @@ export class Game {
     this.stage.canvas.style.cursor = 'default';
     this.audio.stopAllLoops();
 
-    const design = this.designs[this.giftIndex % this.designs.length];
+    const design = this._nextDesign();
     this.box.reset(design.id, design.ribbon);
     this.box.appear();
 
-    this.ui.setGifts(GAME_CONFIG.GIFTS_PER_ROUND, this.giftIndex, this.opened);
+    this.ui.setOpenedCount(this.opened);
     this.ui.setTearMeter(false, 0);
     this.ui.setHint({ icon: 'i-pointer', text: '', key: '', off: true, pulse: false });
     this.stage.setViewMode('play');
@@ -159,6 +194,8 @@ export class Game {
     if (this.state !== 'entering') return;
     this.state = 'ready';
     this.guideHidden = false;
+    // First gift waits for the player's first gesture; subsequent gifts resume the 60s countdown immediately.
+    if (this.giftIndex > 0 && this.timeLeft > 0) this.timerRunning = true;
     this.ui.setHint({ icon: 'i-ribbon', text: '按住滑动，抽开丝带', key: '空格', off: false, pulse: true });
   }
 
@@ -194,7 +231,7 @@ export class Game {
     this.audio.paperClear();
 
     this.stage.shake(0.35);
-    const gift = this.gifts[this.giftIndex];
+    const gift = this.currentGift;
     this.stage.sparkles.emit({
       position: _tmp.set(0, BASE_Y + 1.48, 0.2),
       count: 22,
@@ -233,7 +270,7 @@ export class Game {
     this.audio.stopAllLoops();
     this.audio.popLid();
 
-    const gift = this.gifts[this.giftIndex];
+    const gift = this.currentGift || this._nextGift();
     const speedBonus = Math.max(
       0,
       Math.round((GAME_CONFIG.SPEED_WINDOW - this.giftElapsed) * GAME_CONFIG.SPEED_RATE),
@@ -297,7 +334,6 @@ export class Game {
     this.ui.showReward({
       gift,
       index: this.giftIndex,
-      total: GAME_CONFIG.GIFTS_PER_ROUND,
       points: g.points,
       speedBonus: g.speedBonus,
       rarityLabel: RARITY_LABELS[gift.rarity],
@@ -307,6 +343,7 @@ export class Game {
 
     this.totals.giftPoints += g.points;
     this.totals.speedPoints += g.speedBonus;
+    if (gift.rarity >= 3) this.legendaryCount += 1;
     this.score += g.points + g.speedBonus;
     this.ui.setScore(this.score, true);
   }
@@ -319,7 +356,7 @@ export class Game {
     this.audio.collect();
     this.ui.hideReward();
     this.opened += 1;
-    this.ui.setGifts(GAME_CONFIG.GIFTS_PER_ROUND, this.giftIndex, this.opened, true);
+    this.ui.setOpenedCount(this.opened, true);
     if (this.ornament) {
       this.collectFrom.copy(this.ornament.position);
       const gift = this.currentGain ? this.currentGain.gift : null;
@@ -346,19 +383,19 @@ export class Game {
       this.dragMode = null;
       this.dragging = false;
       this._lidDrag = null;
-      if (!this.box.forceOpen()) this._endRound(false);
+      if (!this.box.forceOpen()) this._endRound();
       return;
     }
     if (this.state === 'entering' || this.state === 'ready' || this.state === 'untying') {
       this.dragMode = null;
       this.dragging = false;
       this._ribbonDrag = null;
-      this._endRound(false);
+      this._endRound();
     }
     // burst / reveal / collecting: finish this gift, then the round ends.
   }
 
-  _endRound(completed) {
+  _endRound() {
     this.state = 'summary';
     this.timerRunning = false;
     this.dragMode = null;
@@ -379,27 +416,23 @@ export class Game {
     this._swipeOn = false;
     this.ui.hideHud();
 
-    const timeBonus = completed ? Math.round(this.timeLeft * GAME_CONFIG.TIME_BONUS_RATE) : 0;
-    this.totals.timeBonus = timeBonus;
-    const total = this.totals.giftPoints + this.totals.speedPoints + timeBonus;
+    const total = this.totals.giftPoints + this.totals.speedPoints;
     const prevBest = this._loadBest();
     const isNewBest = total > prevBest;
     const best = Math.max(prevBest, total);
     if (isNewBest) this._saveBest(best);
 
     this.ui.showSummary({
-      completed,
       opened: this.opened,
-      total: GAME_CONFIG.GIFTS_PER_ROUND,
+      legendaryCount: this.legendaryCount,
       score: total,
       best,
       isNewBest,
       giftPoints: this.totals.giftPoints,
       speedPoints: this.totals.speedPoints,
-      timeBonus,
     });
     this.stage.setViewMode('summary');
-    if (completed) this.audio.success();
+    if (this.opened > 0) this.audio.success();
     else this.audio.timeUp();
   }
 
@@ -693,7 +726,7 @@ export class Game {
         this.audio.setLidSlideEnergy(clamp(step / 14, 0.2, 1), nextLift);
         if (nextLift - d.lastSparkle > 0.2) {
           d.lastSparkle = nextLift;
-          const gift = this.gifts[this.giftIndex];
+          const gift = this.currentGift;
           this.stage.sparkles.emit({
             position: _tmp.set(0, BASE_Y + 1.38 + nextLift * 0.25, 0.45),
             count: 5,
@@ -863,8 +896,8 @@ export class Game {
         light.intensity = Math.max(0, light.intensity * Math.max(0, 1 - dt * 5));
         if (ck >= 1) {
           this._cleanupOrnament();
-          if (this.opened >= GAME_CONFIG.GIFTS_PER_ROUND || this.timeLeft <= 0) {
-            this._endRound(this.opened >= GAME_CONFIG.GIFTS_PER_ROUND);
+          if (this.timeLeft <= 0) {
+            this._endRound();
           } else {
             this.giftIndex += 1;
             this._beginGift();

@@ -1,11 +1,9 @@
 // Game data: wrapping paper designs, ornament catalog, tuning constants.
 
 export const GAME_CONFIG = {
-  GIFTS_PER_ROUND: 3,
   ROUND_SECONDS: 60,
   SPEED_WINDOW: 18, // seconds within which speed bonus decays to 0
   SPEED_RATE: 8, // points per second saved
-  TIME_BONUS_RATE: 2, // points per remaining second
   BURST_THRESHOLD: 0.3, // fraction of paper area torn before the paper sheds
   BRUSH_RADIUS: 0.26, // tear radius in world units
   BEST_SCORE_KEY: 'unwrap-the-magic.best',

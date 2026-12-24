@@ -94,9 +94,11 @@
           <span class="hud__brand-text">圣诞拆礼夜</span>
         </div>
         <div class="hud__stats">
-          <div class="stat stat--gifts" title="礼物进度">
-            <span class="stat__label">礼物</span>
-            <span id="hud-gifts" class="gift-dots" aria-label="礼物进度"></span>
+          <div id="stat-gifts" class="stat stat--gifts" title="已拆礼物数量">
+            <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift-solid" /></svg>
+            <span class="stat__label">已拆</span>
+            <span id="hud-gifts" class="stat__value" aria-label="已拆礼物数量">0</span>
+            <span class="stat__unit">份</span>
           </div>
           <div id="stat-timer" class="stat stat--timer" title="剩余时间">
             <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock" /></svg>
@@ -129,7 +131,7 @@
               <svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow" /></svg>
             </button>
             <p class="title__meta">
-              <span>3 份礼物</span><i></i><span>60 秒</span><i></i><span>鼠标拖拽 / 手指滑动</span>
+              <span>60 秒限时</span><i></i><span>无限拆礼</span><i></i><span>鼠标拖拽 / 手指滑动</span>
             </p>
           </div>
         </div>
@@ -203,10 +205,10 @@
             <span id="summary-best" class="summary__best">最佳纪录 0</span>
           </div>
           <dl class="summary__list">
-            <div><dt>礼物分值</dt><dd id="sum-gifts">+600</dd></div>
-            <div><dt>速度奖励</dt><dd id="sum-speed">+270</dd></div>
-            <div><dt>剩余时间奖励</dt><dd id="sum-time">+40</dd></div>
-            <div><dt>拆开礼物</dt><dd id="sum-opened">3 / 3</dd></div>
+            <div><dt>拆开礼物</dt><dd id="sum-opened">0 份</dd></div>
+            <div><dt>礼物分值</dt><dd id="sum-gifts">+0</dd></div>
+            <div><dt>速度奖励</dt><dd id="sum-speed">+0</dd></div>
+            <div><dt>传世挂件</dt><dd id="sum-rare">0 件</dd></div>
           </dl>
           <div class="summary__actions">
             <button id="btn-replay" class="btn btn--primary" type="button">

@@ -9,6 +9,7 @@ export class UI {
       loadingFill: $('loading-fill'),
       loadingText: $('loading-text'),
       hud: $('hud'),
+      statGifts: $('stat-gifts'),
       gifts: $('hud-gifts'),
       statTimer: $('stat-timer'),
       timer: $('hud-timer'),
@@ -49,7 +50,7 @@ export class UI {
       summaryBest: $('summary-best'),
       sumGifts: $('sum-gifts'),
       sumSpeed: $('sum-speed'),
-      sumTime: $('sum-time'),
+      sumRare: $('sum-rare'),
       sumOpened: $('sum-opened'),
       btnReplay: $('btn-replay'),
       btnHome: $('btn-home'),
@@ -57,8 +58,8 @@ export class UI {
     };
     this._toastTimer = null;
     this._bumpTimer = null;
+    this._giftBumpTimer = null;
     this._lastTimerText = '';
-    this._dotsState = '';
   }
 
   /* --------------------------------------------------------------- loading */
@@ -115,19 +116,16 @@ export class UI {
     this.el.btnSound.classList.toggle('is-muted', muted);
   }
 
-  setGifts(total, current, done, pop = false) {
-    const key = `${total}|${current}|${done}|${pop ? 1 : 0}`;
-    if (key === this._dotsState) return;
-    this._dotsState = key;
-    let html = '';
-    for (let i = 0; i < total; i++) {
-      const cls = [];
-      if (i < done) cls.push('is-done');
-      if (i === current && i >= done) cls.push('is-current');
-      if (pop && i === done - 1) cls.push('is-pop');
-      html += `<i class="${cls.join(' ')}"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift-solid"></use></svg></i>`;
+  setOpenedCount(count, bump = false) {
+    this.el.gifts.textContent = String(Math.max(0, Math.round(count)));
+    if (bump && this.el.statGifts) {
+      const el = this.el.statGifts;
+      el.classList.remove('is-bump');
+      void el.offsetWidth;
+      el.classList.add('is-bump');
+      clearTimeout(this._giftBumpTimer);
+      this._giftBumpTimer = setTimeout(() => el.classList.remove('is-bump'), 650);
     }
-    this.el.gifts.innerHTML = html;
   }
 
   setTimer(secondsLeft) {
@@ -238,19 +236,22 @@ export class UI {
   /* ---------------------------------------------------------------- summary */
 
   showSummary(data) {
-    const { completed, opened, total, score, best, isNewBest, giftPoints, speedPoints, timeBonus } = data;
-    this.el.summaryKicker.textContent = completed ? 'Merry Christmas' : 'Time’s Up';
-    this.el.summaryTitle.textContent = completed ? '圣诞快乐！' : '时间到！';
-    this.el.summarySub.textContent = completed
-      ? '三份礼物全部拆开，圣诞老人为你鼓掌。'
-      : `这一轮拆开了 ${opened} 份礼物，下一轮再快一点。`;
+    const { opened, legendaryCount = 0, score, best, isNewBest, giftPoints, speedPoints } = data;
+    this.el.summaryKicker.textContent = opened > 0 ? 'Merry Christmas' : 'Time’s Up';
+    this.el.summaryTitle.textContent = opened >= 6 ? '满载而归！' : opened > 0 ? '圣诞快乐！' : '时间到！';
+    this.el.summarySub.textContent =
+      opened > 0
+        ? legendaryCount > 0
+          ? `60 秒一共拆开 ${opened} 份礼物，其中 ${legendaryCount} 件传世珍藏！`
+          : `60 秒一共拆开 ${opened} 份圣诞礼物，手速真不错！`
+        : '时间到啦，这一轮还没拆开礼物，再试一次吧。';
     this.el.summaryScore.textContent = String(score);
     this.el.summaryBest.textContent = isNewBest ? `新纪录！最佳 ${best}` : `最佳纪录 ${best}`;
     this.el.summaryBest.classList.toggle('is-new', !!isNewBest);
+    this.el.sumOpened.textContent = `${opened} 份`;
     this.el.sumGifts.textContent = `+${giftPoints}`;
     this.el.sumSpeed.textContent = `+${speedPoints}`;
-    this.el.sumTime.textContent = `+${timeBonus}`;
-    this.el.sumOpened.textContent = `${opened} / ${total}`;
+    if (this.el.sumRare) this.el.sumRare.textContent = `${legendaryCount} 件`;
     this.el.summary.classList.add('is-on');
     this.el.app.classList.add('is-summary');
   }
