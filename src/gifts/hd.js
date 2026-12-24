@@ -19,6 +19,8 @@ import {
 
 const _box = new THREE.Box3();
 const _tmpBox = new THREE.Box3();
+// 烤红薯裂口贴片缓存：几何只取决于扫描网格，暖机 / 揭晓 / 展柜预览共用一份
+let fleshPatchCache = null;
 
 function boxOf(root, skip) {
   root.updateMatrixWorld(true);
@@ -94,48 +96,8 @@ export function buildApple(assets) {
 
 export function buildSweetPotato(assets) {
   const group = new THREE.Group();
-  const { inner } = fitModel(assets.gifts.sweetpotato.clone(true), 0.7);
-  const diag = new THREE.Group();
-  diag.rotation.z = 0.3;
-  group.add(diag);
-  inner.rotation.z = -Math.PI / 2; // 长轴放平
-  diag.add(inner);
 
-  // 裂开的紫红皮
-  const skinMat = std({ color: 0x5d1b34, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.5 });
-  diag.add(mk(sph(1, 36, 20), skinMat, { y: 0.135, z: 0.012, sx: 0.305, sy: 0.075, sz: 0.135 }));
-
-  // 金黄薯肉
-  const fleshTex = tex(256, 128, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#ffd257');
-    g.addColorStop(0.55, '#ffb233');
-    g.addColorStop(1, '#e8861a');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 46; i++) {
-      const x = Math.random() * w;
-      ctx.strokeStyle = `rgba(${Math.random() > 0.5 ? '255,240,180' : '190,90,10'},${0.12 + Math.random() * 0.2})`;
-      ctx.lineWidth = 1 + Math.random() * 2.4;
-      ctx.beginPath();
-      ctx.moveTo(x, Math.random() * h);
-      ctx.bezierCurveTo(x + 12, h * 0.3 + Math.random() * 20, x - 12, h * 0.6, x + (Math.random() - 0.5) * 30, h);
-      ctx.stroke();
-    }
-  });
-  const fleshMat = std({
-    map: fleshTex,
-    roughness: 0.58,
-    metalness: 0.02,
-    emissive: new THREE.Color(0xff7a1a),
-    emissiveIntensity: 0.22,
-    envMapIntensity: 0.55,
-  });
-  diag.add(mk(sph(1, 36, 20), fleshMat, { y: 0.168, z: 0.02, sx: 0.275, sy: 0.062, sz: 0.108 }));
-  // 一小块凸起的薯肉
-  diag.add(mk(sph(1, 20, 14), fleshMat, { x: 0.06, y: 0.2, z: 0.035, sx: 0.085, sy: 0.045, sz: 0.06, rz: 0.2 }));
-
-  // 牛皮纸袋
+  // 牛皮纸袋：比之前矮一点，袋口稍宽，红薯从袋口探出
   const kraftTex = tex(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#b98a58';
     ctx.fillRect(0, 0, w, h);
@@ -165,24 +127,260 @@ export function buildSweetPotato(assets) {
         [0.0, -0.44],
         [0.21, -0.44],
         [0.245, -0.3],
-        [0.275, -0.1],
-        [0.3, 0.08],
-        [0.305, 0.14],
+        [0.275, -0.12],
+        [0.297, 0.04],
+        [0.302, 0.08],
       ].map(([r, y]) => new THREE.Vector2(r, y)),
-      40,
+      44,
     ),
     kraftMat,
-    { y: -0.03, z: 0.01 },
   );
   group.add(paper);
-  group.add(mk(torus(0.303, 0.013, 8, 40), kraftMat, { y: 0.105, z: 0.01, rx: Math.PI / 2 }));
+  // 卷边盖住纸袋上沿
+  group.add(mk(torus(0.3, 0.013, 8, 44), kraftMat, { y: 0.075, rx: Math.PI / 2 }));
+
+  // 烤红薯：扫描模型竖着坐进袋里，顶部约 1/3 探出袋口；
+  // 横向最大半径始终小于纸袋内壁半径（袋口处留 >3 cm 余量），不会穿出纸壁。
+  const plant = new THREE.Group();
+  plant.position.set(0.01, -0.02, 0);
+  plant.rotation.z = -0.21; // 顶端略靠右
+  const leanX = new THREE.Group();
+  leanX.rotation.x = 0.105; // 并略朝向镜头
+  const spin = new THREE.Group();
+  spin.rotation.y = 0.18;
+  group.add(plant);
+  plant.add(leanX);
+  leanX.add(spin);
+  const { inner } = fitModel(assets.gifts.sweetpotato.clone(true), 0.72);
+  spin.add(inner);
+
+  // 烤到裂开的金黄薯肉：顺着扫描模型表面参数化生成的杏仁形裂口贴片——
+  // 边界埋在薯皮内侧 6 mm（不悬空、不露缝），中部鼓出约 3.5 cm；
+  // 逐点射线实测扫描表面半径，保证贴片贴合真实三角面。纤维纹沿裂口长轴，边缘焦糖色。
+  const fleshTex = tex(256, 256, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.47, 8, w * 0.5, h * 0.5, w * 0.62);
+    g.addColorStop(0, '#f9c24c');
+    g.addColorStop(0.35, '#f0a22c');
+    g.addColorStop(0.62, '#db8220');
+    g.addColorStop(0.85, '#b65a14');
+    g.addColorStop(1, '#8a3c0c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    const rnd = (() => {
+      let s = 11;
+      return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    })();
+    // 边缘焦糖斑块
+    for (let i = 0; i < 30; i++) {
+      const ex = rnd() > 0.5 ? 1 : -1;
+      ctx.fillStyle = `rgba(140,60,10,${0.08 + rnd() * 0.14})`;
+      ctx.beginPath();
+      ctx.ellipse(w * (0.5 + ex * (0.18 + rnd() * 0.3)), h * rnd(), 6 + rnd() * 16, 5 + rnd() * 14, rnd() * 3, 0, TAU);
+      ctx.fill();
+    }
+    // 顺纹纤维：沿裂口长轴方向的细丝
+    for (let i = 0; i < 110; i++) {
+      const x = w * (0.1 + rnd() * 0.8);
+      const y0 = rnd() * h * 0.8;
+      const len = 28 + rnd() * 90;
+      ctx.strokeStyle = `rgba(${rnd() > 0.45 ? '255,228,150' : '176,84,16'},${0.1 + rnd() * 0.22})`;
+      ctx.lineWidth = 1 + rnd() * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y0);
+      ctx.bezierCurveTo(x + (rnd() - 0.5) * 10, y0 + len * 0.33, x + (rnd() - 0.5) * 10, y0 + len * 0.66, x + (rnd() - 0.5) * 8, y0 + len);
+      ctx.stroke();
+    }
+    // 蜜汁高光小点
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = `rgba(255,238,186,${0.12 + rnd() * 0.2})`;
+      ctx.beginPath();
+      ctx.ellipse(w * (0.35 + rnd() * 0.3), h * (0.2 + rnd() * 0.6), 1.5 + rnd() * 2, 5 + rnd() * 9, 0, 0, TAU);
+      ctx.fill();
+    }
+    // 裂口边缘的焦黑糖壳：四周压暗一圈，和薯皮衔接处有阴影感
+    const edge = (x0, y0, x1, y1) => {
+      const lg = ctx.createLinearGradient(x0, y0, x1, y1);
+      lg.addColorStop(0, 'rgba(72,28,6,0.72)');
+      lg.addColorStop(0.5, 'rgba(96,40,10,0.3)');
+      lg.addColorStop(1, 'rgba(96,40,10,0)');
+      return lg;
+    };
+    ctx.fillStyle = edge(0, 0, w * 0.16, 0);
+    ctx.fillRect(0, 0, w * 0.16, h);
+    ctx.fillStyle = edge(w, 0, w * 0.84, 0);
+    ctx.fillRect(w * 0.84, 0, w * 0.16, h);
+    ctx.fillStyle = edge(0, 0, 0, h * 0.16);
+    ctx.fillRect(0, 0, w, h * 0.16);
+    ctx.fillStyle = edge(0, h, 0, h * 0.84);
+    ctx.fillRect(0, h * 0.84, w, h * 0.16);
+  });
+  const fleshMat = std({
+    map: fleshTex,
+    roughness: 0.8,
+    metalness: 0,
+    emissive: new THREE.Color(0xff7a1a),
+    emissiveIntensity: 0.08,
+    envMapIntensity: 0.35,
+  });
+  {
+    const scanMeshes = [];
+    inner.traverse((o) => {
+      if (o.isMesh) scanMeshes.push(o);
+    });
+    group.updateMatrixWorld(true);
+    const srcGeo = scanMeshes[0] ? scanMeshes[0].geometry : null;
+    let geo = fleshPatchCache && fleshPatchCache.src === srcGeo ? fleshPatchCache.geo : null;
+    if (!geo) {
+      // 一次性把扫描三角面变换到 spin 局部坐标，之后逐采样点用 Möller–Trumbore 手算交点
+      // （按 y 分桶剪枝）。与原来的 Raycaster 语义一致（从 0.5 处朝轴心打、远平面 1、取最近命中），
+      // 但快约两个数量级，揭晓首帧不再因 375 次射线求交卡顿。
+      const invSpin = new THREE.Matrix4().copy(spin.matrixWorld).invert();
+      const m4 = new THREE.Matrix4();
+      const v = new THREE.Vector3();
+      const tris = [];
+      let doubleSided = false;
+      for (const mesh of scanMeshes) {
+        const g = mesh.geometry;
+        const pa = g.attributes.position;
+        const ia = g.index;
+        const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        if (mat && mat.side === THREE.DoubleSide) doubleSided = true;
+        m4.multiplyMatrices(invSpin, mesh.matrixWorld);
+        const flip = m4.determinant() < 0;
+        const local = new Float32Array(pa.count * 3);
+        for (let i = 0; i < pa.count; i++) {
+          v.fromBufferAttribute(pa, i).applyMatrix4(m4);
+          local[i * 3] = v.x;
+          local[i * 3 + 1] = v.y;
+          local[i * 3 + 2] = v.z;
+        }
+        const count = ia ? ia.count : pa.count;
+        for (let i = 0; i < count; i += 3) {
+          let a = ia ? ia.getX(i) : i;
+          let b = ia ? ia.getX(i + 1) : i + 1;
+          const c = ia ? ia.getX(i + 2) : i + 2;
+          if (flip) {
+            const sw = a;
+            a = b;
+            b = sw;
+          }
+          tris.push(
+            local[a * 3], local[a * 3 + 1], local[a * 3 + 2],
+            local[b * 3], local[b * 3 + 1], local[b * 3 + 2],
+            local[c * 3], local[c * 3 + 1], local[c * 3 + 2],
+          );
+        }
+      }
+      const T = new Float32Array(tris);
+      const nTri = T.length / 9;
+      // 按 y 分桶：射线始终在水平面 y=const 内，只有 y 跨度覆盖该高度的三角面才可能被击中
+      const Y0 = 0.05;
+      const Y1 = 0.36;
+      const NB = 24;
+      const buckets = Array.from({ length: NB }, () => []);
+      for (let i = 0; i < nTri; i++) {
+        const o = i * 9;
+        const lo = Math.min(T[o + 1], T[o + 4], T[o + 7]);
+        const hi = Math.max(T[o + 1], T[o + 4], T[o + 7]);
+        const b0 = Math.max(0, Math.floor(((lo - Y0) / (Y1 - Y0)) * NB));
+        const b1 = Math.min(NB - 1, Math.floor(((hi - Y0) / (Y1 - Y0)) * NB));
+        for (let b = b0; b <= b1; b++) buckets[b].push(i);
+      }
+      // 从外侧沿 -径向 打一条射线，量出 (y, φ) 处扫描模型的表面半径
+      const surfR = (y, phi) => {
+        if (y < Y0 || y > Y1) return 0.19;
+        const list = buckets[Math.min(NB - 1, Math.floor(((y - Y0) / (Y1 - Y0)) * NB))];
+        const c = Math.cos(phi);
+        const s = Math.sin(phi);
+        const ox = c * 0.5;
+        const oz = s * 0.5;
+        const dx = -c;
+        const dz = -s;
+        let best = 2;
+        for (let k = 0; k < list.length; k++) {
+          const i = list[k];
+          const o = i * 9;
+          const y0 = T[o + 1];
+          const y1 = T[o + 4];
+          const y2 = T[o + 7];
+          if ((y0 < y && y1 < y && y2 < y) || (y0 > y && y1 > y && y2 > y)) continue;
+          const x0 = T[o];
+          const z0 = T[o + 2];
+          const e1x = T[o + 3] - x0;
+          const e1y = y1 - y0;
+          const e1z = T[o + 5] - z0;
+          const e2x = T[o + 6] - x0;
+          const e2y = y2 - y0;
+          const e2z = T[o + 8] - z0;
+          // Möller–Trumbore，D = (dx, 0, dz)
+          const px = -dz * e2y;
+          const py = dz * e2x - dx * e2z;
+          const pz = dx * e2y;
+          const det = e1x * px + e1y * py + e1z * pz;
+          if (doubleSided ? Math.abs(det) < 1e-12 : det < 1e-12) continue;
+          const inv = 1 / det;
+          const tx = ox - x0;
+          const ty = y - y0;
+          const tz = oz - z0;
+          const u = (tx * px + ty * py + tz * pz) * inv;
+          if (u < 0 || u > 1) continue;
+          const qx = ty * e1z - tz * e1y;
+          const qy = tz * e1x - tx * e1z;
+          const qz = tx * e1y - ty * e1x;
+          const vv = (dx * qx + dz * qz) * inv;
+          if (vv < 0 || u + vv > 1) continue;
+          const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+          if (t > 1e-5 && t < 1 && t < best) best = t;
+        }
+        return best < 2 ? 0.5 - best : 0.19;
+      };
+      const PHI0 = 1.75; // 裂口朝向：本地方位角 ≈100°，配合 spin 正好朝前
+      const yMid = 0.2;
+      const yHalf = 0.095;
+      const phiHalf = 0.42;
+      const nS = 14;
+      const nV = 24;
+      const pos = [];
+      const uv = [];
+      const idx = [];
+      for (let iv = 0; iv <= nV; iv++) {
+        const t = -1 + (2 * iv) / nV;
+        const y = yMid + t * yHalf;
+        const taper = Math.max(0.04, Math.pow(Math.max(0, 1 - t * t), 0.5));
+        for (let is = 0; is <= nS; is++) {
+          const s = -1 + (2 * is) / nS;
+          const phi = PHI0 + s * phiHalf * taper;
+          // 边缘波动让裂口轮廓不那么规整，更像烤裂的薯皮；边界处 bump→0 仍埋进皮里
+          const wob = 1 + 0.2 * Math.sin(phi * 10 + y * 36) + 0.12 * Math.sin(phi * 5 - y * 22);
+          const bump = Math.pow(Math.max(0, 1 - s * s), 0.6) * Math.pow(Math.max(0, 1 - t * t), 0.5) * wob;
+          const r = surfR(y, phi) + 0.04 * bump - 0.006;
+          pos.push(Math.cos(phi) * r, y, Math.sin(phi) * r);
+          uv.push(is / nS, iv / nV);
+        }
+      }
+      for (let iv = 0; iv < nV; iv++) {
+        for (let is = 0; is < nS; is++) {
+          const a = iv * (nS + 1) + is;
+          const b = a + nS + 1;
+          idx.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+      geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      fleshPatchCache = { src: srcGeo, geo };
+    }
+    spin.add(mk(geo, fleshMat));
+  }
 
   // 热气
   const steam = createSteam({
     count: 8,
     color: '#fff8ee',
-    x: 0.0,
-    y: 0.24,
+    x: 0.07,
+    y: 0.28,
     z: 0.03,
     spread: 0.18,
     rise: 0.56,
@@ -196,7 +394,7 @@ export function buildSweetPotato(assets) {
 
   group.userData.tick = (dt, t) => {
     steam.update(dt, t);
-    fleshMat.emissiveIntensity = 0.22 + 0.08 * Math.sin(t * 2.3);
+    fleshMat.emissiveIntensity = 0.08 + 0.04 * Math.sin(t * 2.3);
   };
   return group;
 }

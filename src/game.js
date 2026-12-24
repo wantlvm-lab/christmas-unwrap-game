@@ -171,7 +171,7 @@ export class Game {
   }
 
   _nextGift() {
-    if (!this._bag.length) this._bag = createGiftBag(Math.random, this._lastGiftId);
+    if (!this._bag.length) this._bag = createGiftBag(Math.random, this._lastGiftId, this.collection);
     const gift = this._bag.shift();
     this._lastGiftId = gift.id;
     return gift;

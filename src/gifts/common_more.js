@@ -972,12 +972,17 @@ export function buildChopsticks() {
   pose.add(mk(new THREE.CylinderGeometry(0.023, 0.011, 0.78, 4), wood, { x: -0.036, ry: Math.PI / 4 }));
   pose.add(mk(new THREE.CylinderGeometry(0.023, 0.017, 0.5, 4), wood, { x: 0.036, y: 0.14, ry: Math.PI / 4 }));
 
-  // the split splinter on stick B
+  // broken lower half of stick B: one single piece (no extra slivers, so the tip never reads as a fork),
+  // wobbling about the snap point hidden inside the sleeve; `frag` cancels the fixed 0.24 tilt so the
+  // broken half starts collinear with upper stick B at the break and then swings out to its own lane
   const splinter = new THREE.Group();
   splinter.position.set(0.036, -0.1, 0);
   splinter.rotation.z = 0.24;
-  splinter.add(mk(new THREE.CylinderGeometry(0.017, 0.003, 0.29, 4), woodDark, { y: -0.145, ry: Math.PI / 4 }));
-  splinter.add(mk(new THREE.CylinderGeometry(0.008, 0.002, 0.16, 4), woodDark, { x: -0.013, y: -0.08, rz: -0.2, ry: Math.PI / 4 }));
+  const frag = new THREE.Group();
+  frag.rotation.z = -0.24;
+  frag.position.x = 0.004;
+  splinter.add(frag);
+  frag.add(mk(new THREE.CylinderGeometry(0.017, 0.003, 0.29, 4), woodDark, { y: -0.145, ry: Math.PI / 4 }));
   pose.add(splinter);
 
   // paper sleeve around the middle

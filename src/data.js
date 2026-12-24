@@ -243,19 +243,61 @@ export function rollGift(rng = Math.random, lastId = null) {
   return pool[idx];
 }
 
+// Uncollected gifts get `UNCOLLECTED_BOOST × GIFTS.length / uncollectedCount` weight in createGiftBag:
+// base ×4 while most gifts are still missing, climbing as the collection fills up (×44 when 5 remain,
+// ×220 for the last one), so the missing gifts cluster near the front of the bag.
+export const UNCOLLECTED_BOOST = 4;
+
 /**
- * A fresh "gift bag" containing every gift exactly once (shuffled).
+ * A fresh "gift bag" containing every gift exactly once.
  * Drawing from the bag without replacement guarantees a round never repeats a gift
  * until all 55 have been opened. The first draw of a new round avoids repeating the
  * very last gift of the previous round.
+ *
+ * `collection` is the 我的展柜 map ({ [giftId]: count }, optional). When it is partially filled, the bag
+ * is ordered by Efraimidis–Spirakis weighted sampling without replacement: collected gifts get weight 1,
+ * uncollected gifts a boosted weight that grows as fewer remain (see UNCOLLECTED_BOOST), so missing gifts
+ * tend to sit nearer the front and get opened sooner. Missing / empty / fully collected maps (or unknown
+ * keys only) fall back to the plain uniform shuffle.
  */
-export function createGiftBag(rng = Math.random, avoidFirstId = null) {
-  const bag = shuffle(GIFTS, rng);
+export function createGiftBag(rng = Math.random, avoidFirstId = null, collection = null) {
+  const owned = collection && typeof collection === 'object' ? collection : null;
+  let uncollected = 0;
+  if (owned) {
+    for (const g of GIFTS) if (!isCollected(owned, g.id)) uncollected++;
+  }
+  if (!owned || uncollected === 0 || uncollected === GIFTS.length) {
+    const bag = shuffle(GIFTS, rng);
+    if (bag.length > 1 && bag[0].id === avoidFirstId) {
+      const j = 1 + Math.floor(rng() * (bag.length - 1));
+      [bag[0], bag[j]] = [bag[j], bag[0]];
+    }
+    return bag;
+  }
+
+  const boost = (UNCOLLECTED_BOOST * GIFTS.length) / uncollected;
+  const keyed = GIFTS.map((gift, i) => ({
+    gift,
+    i,
+    key: Math.pow(rng(), 1 / (isCollected(owned, gift.id) ? 1 : boost)),
+  }));
+  keyed.sort((a, b) => b.key - a.key || a.i - b.i);
+  const bag = keyed.map((entry) => entry.gift);
   if (bag.length > 1 && bag[0].id === avoidFirstId) {
-    const j = 1 + Math.floor(rng() * (bag.length - 1));
+    // Prefer swapping with another uncollected gift so the boosted front slot is not wasted.
+    const uncollectedIdx = [];
+    for (let i = 1; i < bag.length; i++) if (!isCollected(owned, bag[i].id)) uncollectedIdx.push(i);
+    const j = uncollectedIdx.length
+      ? uncollectedIdx[Math.min(uncollectedIdx.length - 1, Math.floor(rng() * uncollectedIdx.length))]
+      : 1 + Math.min(bag.length - 2, Math.floor(rng() * (bag.length - 1)));
     [bag[0], bag[j]] = [bag[j], bag[0]];
   }
   return bag;
+}
+
+function isCollected(collection, id) {
+  const n = collection[id];
+  return Number.isFinite(n) && n > 0;
 }
 
 // Static table decorations use a few of the original ornament materials.

@@ -661,15 +661,16 @@ export function buildNoodles() {
 
   // broth & noodles mound
   const brothMat = std({ color: 0x8a4a1c, roughness: 0.25, metalness: 0.05, envMapIntensity: 0.9 });
-  group.add(mk(new THREE.CircleGeometry(rTop - 0.022, 40), brothMat, { y: 0.095, rx: -Math.PI / 2 }));
+  group.add(mk(new THREE.CircleGeometry(rTop - 0.015, 40), brothMat, { y: 0.095, rx: -Math.PI / 2 }));
 
+  // 面条和配菜整体压低：最高点离盖底（y=0.174）留 1.5 cm 以上，不再顶穿锡纸盖
   const noodleMat = std({ color: 0xf4c64e, roughness: 0.48, metalness: 0.02, envMapIntensity: 0.6, emissive: new THREE.Color(0x6a3c00), emissiveIntensity: 0.12 });
   for (let k = 0; k < 6; k++) {
     const pts = [];
     for (let i = 0; i <= 30; i++) {
       const a = (i / 30) * TAU;
       const rr = 0.06 + 0.075 * Math.abs(Math.sin(i * 0.42 + k * 0.7)) + k * 0.012;
-      pts.push([Math.cos(a) * rr, 0.115 + 0.02 * Math.sin(a * 5 + k) + k * 0.006, Math.sin(a) * rr]);
+      pts.push([Math.cos(a) * rr, 0.105 + 0.02 * Math.sin(a * 5 + k) + k * 0.004, Math.sin(a) * rr]);
     }
     group.add(mk(tube(pts, 0.013, { tubular: 60, radial: 6, closed: true }), noodleMat));
   }
@@ -681,20 +682,32 @@ export function buildNoodles() {
   for (let i = 0; i < 10; i++) {
     const a = rnd() * TAU;
     const r = rnd() * 0.15;
-    group.add(mk(sph(0.014, 8, 6), scallion, { x: Math.cos(a) * r, y: 0.15 + rnd() * 0.01, z: Math.sin(a) * r, sy: 0.5, cast: false }));
+    group.add(mk(sph(0.014, 8, 6), scallion, { x: Math.cos(a) * r, y: 0.142 + rnd() * 0.008, z: Math.sin(a) * r, sy: 0.5, cast: false }));
   }
   for (let i = 0; i < 3; i++) {
     const a = rnd() * TAU;
     const r = 0.05 + rnd() * 0.09;
-    group.add(mk(sph(0.018, 10, 8), chili, { x: Math.cos(a) * r, y: 0.158, z: Math.sin(a) * r, sy: 0.4, cast: false }));
+    group.add(mk(sph(0.018, 10, 8), chili, { x: Math.cos(a) * r, y: 0.148, z: Math.sin(a) * r, sy: 0.4, cast: false }));
   }
   for (let i = 0; i < 4; i++) {
     const a = rnd() * TAU;
     const r = 0.04 + rnd() * 0.09;
-    group.add(mk(rbox(0.035, 0.02, 0.028, 0.008, 2), beef, { x: Math.cos(a) * r, y: 0.155, z: Math.sin(a) * r, ry: rnd() * 3, cast: false }));
+    group.add(mk(rbox(0.035, 0.02, 0.028, 0.008, 2), beef, { x: Math.cos(a) * r, y: 0.144, z: Math.sin(a) * r, ry: rnd() * 3, cast: false }));
   }
 
-  // foil lid: partially peeled
+  // 锡纸盖：一整片连着的撕开造型——
+  // 圆盖在前方沿一条弦线切开，后 240° 弧 + 直线弦边平铺在卷边上（y 略高于卷边顶 0.174，不切进卷边）；
+  // 切下的前半圈半圆扇形从弦线整条边连着折起（不是只碰两个角）、向上卷成盖舌：
+  // 卷曲面是原扇形的等距弯折，贴图坐标沿用原平面位置，所以折线处红环/印字连续；盖舌背面是银色锡纸。
+  const lidR = rTop + 0.004;
+  const LID_Y = 0.1765;
+  const LID_T = 0.0025; // 锡纸厚度
+  const peelHalf = Math.PI / 3; // 撕开扇形半角 60°，朝 +z 前方
+  const chordZ = lidR * Math.cos(peelHalf);
+  // 盖和叉子整体绕 Y 转一点：默认正面视角就能看清平铺盖上的印字和敞口
+  const lidGroup = new THREE.Group();
+  lidGroup.rotation.y = 0.78;
+  group.add(lidGroup);
   const lidTex = tex(512, 512, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, '#dfe4ea');
@@ -702,52 +715,129 @@ export function buildNoodles() {
     g.addColorStop(1, '#c4cbd4');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    // 红色圆环（底部一段随扇形卷到盖舌上，折线处图案连续）
     ctx.strokeStyle = '#c8202e';
     ctx.lineWidth = 26;
     ctx.beginPath();
     ctx.arc(w / 2, h / 2, 222, 0, TAU);
     ctx.stroke();
-    ctx.fillStyle = '#c8202e';
     ctx.textAlign = 'center';
+    ctx.fillStyle = '#c8202e';
+    // 印字略偏画布左前，避开卷起盖舌的遮挡
+    const tx = w / 2 - 36;
     if (IS_EN) {
-      fitFont(ctx, 'MIDNIGHT', 78, '900', sansFont, 372);
-      ctx.fillText('MIDNIGHT', w / 2, h / 2 - 14);
-      fitFont(ctx, 'NOODLES', 78, '900', sansFont, 372);
-      ctx.fillText('NOODLES', w / 2, h / 2 + 58);
+      fitFont(ctx, 'MIDNIGHT', 70, '900', sansFont, 320);
+      ctx.fillText('MIDNIGHT', tx, 192);
+      fitFont(ctx, 'NOODLES', 70, '900', sansFont, 320);
+      ctx.fillText('NOODLES', tx, 258);
       ctx.fillStyle = '#555';
-      fitFont(ctx, 'PEEL HERE ▸ READY TO EAT', 26, 'bold', sansFont, 392);
-      ctx.fillText('PEEL HERE ▸ READY TO EAT', w / 2, h / 2 + 124);
+      fitFont(ctx, 'PEEL HERE ▸ READY TO EAT', 24, 'bold', sansFont, 330);
+      ctx.fillText('PEEL HERE ▸ READY TO EAT', tx, 316);
     } else {
       ctx.font = '900 78px "PingFang SC", "Microsoft YaHei", "Arial Black", sans-serif';
-      ctx.fillText('深夜泡面', w / 2, h / 2 - 6);
+      ctx.fillText('深夜泡面', tx, 234);
       ctx.fillStyle = '#555';
       ctx.font = 'bold 30px Arial, sans-serif';
-      ctx.fillText('PEEL HERE ▸ 掀开即食', w / 2, h / 2 + 54);
+      ctx.fillText('PEEL HERE ▸ 掀开即食', tx, 298);
     }
+    // 画布底部扇形区域（撕开的盖舌）印字，卷起后从上方/后方可见
+    ctx.fillStyle = '#c8202e';
+    fitFont(ctx, 'PEEL HERE ▸', 30, 'bold', sansFont, 250);
+    ctx.fillText('PEEL HERE ▸', w / 2, 424);
   });
-  const foilTop = std({ map: lidTex, metalness: 0.85, roughness: 0.28, envMapIntensity: 1.3, side: THREE.DoubleSide });
-  // remaining flat portion (about 60% of the lid)
-  const flatGeo = new THREE.CircleGeometry(rTop - 0.004, 40, -0.6, TAU * 0.62);
-  const flat = mk(flatGeo, foilTop, { y: 0.166, rx: -Math.PI / 2 });
-  flat.rotation.z = 0;
-  group.add(flat);
-  // peeled flap curling up on the open side
+  const foilTop = std({ map: lidTex, metalness: 0.85, roughness: 0.28, envMapIntensity: 1.3 });
+  const foilBack = std({ color: 0xe2e6ea, metalness: 0.9, roughness: 0.3, envMapIntensity: 1.4 });
+  // 平铺部分：整圆沿弦线 z = chordZ 切开（保留后半 240° 弧 + 直线弦边，弦线就是盖舌的折轴），
+  // 贴在卷边顶上（下方垫一层银色底面）；贴图 uv 与原整圆盖一致，折线处图案与盖舌连续
   {
-    const g = new THREE.PlaneGeometry(0.27, 0.36, 12, 12);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const u = (p.getX(i) + 0.135) / 0.27;
-      const v = Math.max(0, Math.min(1, (p.getY(i) + 0.18) / 0.36));
-      const curl = Math.pow(v, 1.8) * 0.13 * (1 - 0.25 * u);
-      p.setZ(i, curl + Math.sin(u * 3.2) * 0.02);
-      p.setY(i, p.getY(i) * (0.72 + 0.28 * u) - Math.sin(u * Math.PI) * 0.03);
+    const N = 48;
+    const beta0 = Math.PI / 2 + peelHalf; // 弦线左端 (-xc, chordZ)
+    const span = TAU - 2 * peelHalf; // 绕背面 240° 弧到弦线右端 (+xc, chordZ)
+    const pos = [0, LID_Y, 0];
+    const uv = [0.5, 0.5];
+    const idx = [];
+    for (let k = 0; k <= N; k++) {
+      const b = beta0 + (span * k) / N;
+      const x = lidR * Math.cos(b);
+      const z = lidR * Math.sin(b);
+      pos.push(x, LID_Y, z);
+      uv.push(0.5 + x / (2 * lidR), 0.5 - z / (2 * lidR));
     }
-    g.computeVertexNormals();
-    const flap = mk(g, foilTop, { x: 0.115, y: 0.225, z: -0.02, rx: -0.78, ry: 0.35, rz: -0.42 });
-    group.add(flap);
+    for (let k = 0; k < N; k++) idx.push(0, k + 2, k + 1); // 俯视逆时针 → 法线 +y
+    idx.push(0, 1, N + 1); // 圆心到整条弦线的三角补片：把半圆口补成直边
+    const mkLidFace = (y, flip, withUv) => {
+      const p = pos.slice();
+      for (let i = 1; i < p.length; i += 3) p[i] = y;
+      const ix = idx.slice();
+      if (flip) {
+        for (let i = 0; i < ix.length; i += 3) {
+          const t = ix[i + 1];
+          ix[i + 1] = ix[i + 2];
+          ix[i + 2] = t;
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      if (withUv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(ix);
+      geo.computeVertexNormals();
+      return geo;
+    };
+    lidGroup.add(mk(mkLidFace(LID_Y, false, true), foilTop));
+    lidGroup.add(mk(mkLidFace(LID_Y - LID_T, true, false), foilBack, { cast: false }));
+  }
+  // 盖沿：一圈薄薄的锡纸边，封住盖与卷边之间的缝
+  lidGroup.add(mk(new THREE.CylinderGeometry(lidR, lidR, LID_T + 0.0015, 48, 1, true, peelHalf - TAU, TAU - 2 * peelHalf), foilBack, { y: LID_Y - LID_T / 2, cast: false }));
+  // 卷起的盖舌：以弦线为折轴，按弧长 d 向上、向后卷（曲率 FLAP_K），
+  // 边界沿原扇形圆弧收拢；法线解析给出，折线处与平铺面法线一致
+  {
+    const FLAP_K = 22; // 卷曲半径 ≈ 4.5 cm
+    const xc = lidR * Math.sin(peelHalf);
+    const nx = 24;
+    const nd = 14;
+    const top = { pos: [], uv: [], nor: [], idx: [] };
+    const back = { pos: [], nor: [], idx: [] };
+    for (let i = 0; i <= nx; i++) {
+      const x = -xc + (2 * xc * i) / nx;
+      const dMax = Math.max(0.0015, Math.sqrt(lidR * lidR - x * x) - chordZ);
+      for (let j = 0; j <= nd; j++) {
+        const d = (dMax * j) / nd;
+        const a = FLAP_K * d;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const y = LID_Y + (1 - ca) / FLAP_K;
+        const z = chordZ + sa / FLAP_K;
+        top.pos.push(x, y, z);
+        top.nor.push(0, ca, -sa);
+        top.uv.push(0.5 + x / (2 * lidR), 0.5 - (chordZ + d) / (2 * lidR));
+        back.pos.push(x, y - LID_T * ca, z + LID_T * sa);
+        back.nor.push(0, -ca, sa);
+      }
+    }
+    for (let i = 0; i < nx; i++) {
+      for (let j = 0; j < nd; j++) {
+        const a = i * (nd + 1) + j;
+        const b = a + 1;
+        const c = a + nd + 1;
+        const e = c + 1;
+        top.idx.push(a, b, c, b, e, c);
+        back.idx.push(a, c, b, b, c, e);
+      }
+    }
+    const makeGeo = (s, withUv) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3));
+      if (withUv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2));
+      geo.setIndex(s.idx);
+      return geo;
+    };
+    lidGroup.add(mk(makeGeo(top, true), foilTop));
+    lidGroup.add(mk(makeGeo(back, false), foilBack, { cast: false }));
   }
 
-  // plastic fork
+  // plastic fork：从前方敞口处的面条里斜插出来，朝右上、略朝前；
+  // 叉柄穿过敞口扇形（离弦线盖舌、平铺盖、卷边的距离都在 2 cm 以上），叉齿朝上
   {
     const forkMat = std({ color: 0xf6f4ee, roughness: 0.36, metalness: 0, envMapIntensity: 0.7 });
     const fork = new THREE.Group();
@@ -756,9 +846,9 @@ export function buildNoodles() {
     for (let i = 0; i < 4; i++) {
       fork.add(mk(rbox(0.011, 0.075, 0.01, 0.004, 2), forkMat, { x: -0.022 + i * 0.0147, y: 0.24 }));
     }
-    fork.position.set(0.17, 0.235, 0.07);
-    fork.rotation.set(0.18, 0.2, -0.62);
-    group.add(fork);
+    fork.position.set(0.11, 0.235, 0.2);
+    fork.rotation.set(0.45, 0.25, -0.58);
+    lidGroup.add(fork);
   }
 
   // steam
