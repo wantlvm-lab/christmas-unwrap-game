@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#071a12" />
+    <meta
+      name="description"
+      content="圣诞拆礼夜 — 一个可以解开丝带、撕开包装纸、拆出圣诞惊喜的 3D 网页小游戏。"
+    />
+    <title>圣诞拆礼夜 · Unwrap the Magic</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2419'/%3E%3Cpath d='M14 29h36v22a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V29Z' fill='%23e9bd6c'/%3E%3Cpath d='M11 23h42v8H11zM32 23v31' fill='%23f7e3b8'/%3E%3Cpath d='M32 23s-3-11-9-11a5 5 0 0 0 0 10h9Zm0 0s3-11 9-11a5 5 0 0 1 0 10h-9Z' fill='none' stroke='%23f7e3b8' stroke-width='3.4'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <!-- Inline icon sprite -->
+    <svg class="svg-sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-gift" viewBox="0 0 24 24">
+        <path d="M4 11.5h16V20a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M3 8.5h18v3H3zM12 8.5V21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M12 8.5S10.8 4 8.2 4a2.1 2.1 0 0 0 0 4.5H12Zm0 0s1.2-4.5 3.8-4.5a2.1 2.1 0 0 1 0 4.5H12Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-gift-solid" viewBox="0 0 24 24">
+        <path d="M4.2 11.2h6.9v9.9H5.3a1.1 1.1 0 0 1-1.1-1.1v-8.8Zm8.7 0h6.9v8.8a1.1 1.1 0 0 1-1.1 1.1h-5.8v-9.9ZM11.1 7.1c-1-2.2-2.1-3.4-3.5-3.4a1.9 1.9 0 0 0 0 3.8h3.5v-.4Zm1.8.4h3.5a1.9 1.9 0 0 0 0-3.8c-1.4 0-2.5 1.2-3.5 3.4v.4ZM2.6 8h18.8v2.2H2.6V8Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-star" viewBox="0 0 24 24">
+        <path d="M12 2.6l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.7 3.1 1.2-6.4L2.8 9.3l6.4-.8L12 2.6Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24">
+        <path d="M12 2c.5 5.2 2.8 7.5 8 8-5.2.5-7.5 2.8-8 8-.5-5.2-2.8-7.5-8-8 5.2-.5 7.5-2.8 8-8Zm7 12c.25 2.4 1.35 3.5 3.75 3.75-2.4.25-3.5 1.35-3.75 3.75-.25-2.4-1.35-3.5-3.75-3.75 2.4-.25 3.5-1.35 3.75-3.75Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M12 8.5V13l3 1.8M9.5 2.5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-sound-on" viewBox="0 0 24 24">
+        <path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4v-5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M15.3 9.2a4 4 0 0 1 0 5.6M17.8 6.7a7.6 7.6 0 0 1 0 10.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-sound-off" viewBox="0 0 24 24">
+        <path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4v-5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="m15.6 9.4 5 5.2m0-5.2-5 5.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-pointer" viewBox="0 0 24 24">
+        <path d="M9 11.6V5.4a1.6 1.6 0 0 1 3.2 0v5.2-1.4a1.5 1.5 0 0 1 3 0v2-0.7a1.5 1.5 0 0 1 3 0v4.6c0 3.5-2.5 5.9-6.2 5.9-2.9 0-4.5-1.3-6-4.2l-2.2-4.1a1.5 1.5 0 0 1 2.5-1.6L9 13.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M5 12h13m-5.5-5.5L18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-replay" viewBox="0 0 24 24">
+        <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-home" viewBox="0 0 24 24">
+        <path d="M4 11.2 12 4l8 7.2M6.2 9.8V20h11.6V9.8M10 20v-5.2h4V20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-ribbon" viewBox="0 0 24 24">
+        <path d="M12 10.5C9.5 5 6.8 3.5 4.4 4.8 2.2 6 2.8 9.6 5.4 11c1.8 1 4 .6 6.6-.5Zm0 0c2.5-5.5 5.2-7 7.6-5.7 2.2 1.2 1.6 4.8-1 6.2-1.8 1-4 .6-6.6-.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M12 10.5V21m0-10.5c-.8 3.5-3 6.3-6 8m6-8c.8 3.5 3 6.3 6 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-snow" viewBox="0 0 24 24">
+        <path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M12 5.2 9.6 3.6M12 5.2l2.4-1.6M12 18.8l-2.4 1.6M12 18.8l2.4 1.6M5.2 9.6 3 9.2M5.2 9.6l-.8 2.2M18.8 14.4l2.2.4M18.8 14.4l.8-2.2M5.2 14.4 3 14.8M5.2 14.4l-.8-2.2M18.8 9.6l2.2-.4M18.8 9.6l.8 2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </symbol>
+    </svg>
+
+    <div id="app">
+      <canvas id="stage" aria-label="圣诞礼盒 3D 场景"></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <div class="grain" aria-hidden="true"></div>
+
+      <!-- Loading -->
+      <section id="loading" class="loading" aria-live="polite">
+        <div class="loading__inner">
+          <div class="loading__mark">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift-solid" /></svg>
+            <span class="loading__spark loading__spark--a"></span>
+            <span class="loading__spark loading__spark--b"></span>
+          </div>
+          <p class="eyebrow eyebrow--plain">Unwrap the Magic</p>
+          <h1 class="loading__title">正在包装礼物</h1>
+          <div class="loading__bar"><span id="loading-fill"></span></div>
+          <p id="loading-text" class="loading__hint">点亮圣诞彩灯…</p>
+        </div>
+      </section>
+
+      <!-- Top HUD -->
+      <header id="hud" class="hud is-hidden">
+        <div class="hud__brand">
+          <span class="hud__logo"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift-solid" /></svg></span>
+          <span class="hud__brand-text">圣诞拆礼夜</span>
+        </div>
+        <div class="hud__stats">
+          <div class="stat stat--gifts" title="礼物进度">
+            <span class="stat__label">礼物</span>
+            <span id="hud-gifts" class="gift-dots" aria-label="礼物进度"></span>
+          </div>
+          <div id="stat-timer" class="stat stat--timer" title="剩余时间">
+            <svg class="stat__icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock" /></svg>
+            <span id="hud-timer" class="stat__value">60</span>
+            <span class="stat__unit">秒</span>
+          </div>
+          <div class="stat stat--score" title="得分">
+            <span class="stat__label">得分</span>
+            <span id="hud-score" class="stat__value">0</span>
+          </div>
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="关闭声音" title="声音">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><use id="sound-icon-use" href="#i-sound-on" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Title screen -->
+      <section id="title-screen" class="title-screen is-hidden">
+        <div class="title-panel">
+          <div class="title__copy">
+            <p class="eyebrow"><span></span>A Cozy Christmas Mini Game<span></span></p>
+            <h1 class="title">圣诞<span>拆礼</span>夜</h1>
+            <p class="title__en">Unwrap the Magic</p>
+            <p class="title__desc">抽开丝带，撕开包装纸，掀开盒盖，<br />把藏在里面的圣诞惊喜拆出来。</p>
+          </div>
+          <div class="title__cta">
+            <button id="btn-start" class="btn btn--primary" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift" /></svg>
+              <span>开始拆礼物</span>
+              <svg class="btn__arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow" /></svg>
+            </button>
+            <p class="title__meta">
+              <span>3 份礼物</span><i></i><span>60 秒</span><i></i><span>鼠标拖拽 / 手指滑动</span>
+            </p>
+          </div>
+        </div>
+        <p class="title__credit">3D 实景渲染 · 高精度材质 · 戴上耳机更有氛围</p>
+      </section>
+
+      <!-- Play UI -->
+      <section id="play-ui" class="play-ui is-hidden">
+        <div id="hint" class="hint">
+          <svg id="hint-icon" class="hint__icon" viewBox="0 0 24 24" aria-hidden="true"><use id="hint-icon-use" href="#i-ribbon" /></svg>
+          <span id="hint-text">按住滑动，抽开丝带</span>
+          <kbd id="hint-key">空格</kbd>
+        </div>
+        <div id="tear-meter" class="tear-meter" aria-hidden="true">
+          <div class="tear-meter__head">
+            <span id="tear-label">撕开包装纸</span>
+            <span id="tear-percent">0%</span>
+          </div>
+          <div class="tear-meter__track"><span id="tear-fill"></span></div>
+        </div>
+      </section>
+
+      <!-- 3D-anchored cues -->
+      <div id="bow-cue" class="bow-cue" aria-hidden="true">
+        <span class="bow-cue__ring"><svg viewBox="0 0 24 24"><use href="#i-pointer" /></svg></span>
+        <span id="bow-cue-label" class="bow-cue__label">滑开丝带</span>
+      </div>
+      <div id="swipe-guide" class="swipe-guide" aria-hidden="true">
+        <span class="swipe-guide__trail"></span>
+        <span class="swipe-guide__hand"><svg viewBox="0 0 24 24"><use href="#i-pointer" /></svg></span>
+      </div>
+
+      <!-- Reward card -->
+      <section id="reward-card" class="reward-card" aria-live="polite">
+        <div class="reward-card__inner">
+          <div class="reward__badge">
+            <div id="reward-stars" class="reward__stars" aria-hidden="true"></div>
+            <span id="reward-rarity" class="reward__rarity">经典</span>
+          </div>
+          <div class="reward__copy">
+            <p id="reward-kicker" class="reward__kicker">拆出惊喜 · 第 1 份</p>
+            <h2 id="reward-name" class="reward__name">星愿红球</h2>
+            <p id="reward-en" class="reward__en">Star of Wishes</p>
+            <p id="reward-desc" class="reward__desc"></p>
+          </div>
+          <div class="reward__action">
+            <div class="reward__gain">
+              <span>本份得分</span>
+              <strong id="reward-gain">+200</strong>
+            </div>
+            <p id="reward-breakdown" class="reward__breakdown">礼物 100 · 速度 100</p>
+            <button id="btn-collect" class="btn btn--collect" type="button">
+              <span>收下礼物</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow" /></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Summary -->
+      <section id="summary-screen" class="summary" aria-live="polite">
+        <div class="summary__card">
+          <span class="summary__snow summary__snow--a"><svg viewBox="0 0 24 24"><use href="#i-snow" /></svg></span>
+          <span class="summary__snow summary__snow--b"><svg viewBox="0 0 24 24"><use href="#i-snow" /></svg></span>
+          <p id="summary-kicker" class="eyebrow eyebrow--plain">Merry Christmas</p>
+          <h2 id="summary-title" class="summary__title">圣诞快乐！</h2>
+          <p id="summary-sub" class="summary__sub">三份礼物全部拆开，手感真不错。</p>
+          <div class="summary__score">
+            <span class="summary__score-label">本轮得分</span>
+            <strong id="summary-score">1280</strong>
+            <span id="summary-best" class="summary__best">最佳纪录 0</span>
+          </div>
+          <dl class="summary__list">
+            <div><dt>礼物分值</dt><dd id="sum-gifts">+600</dd></div>
+            <div><dt>速度奖励</dt><dd id="sum-speed">+270</dd></div>
+            <div><dt>剩余时间奖励</dt><dd id="sum-time">+40</dd></div>
+            <div><dt>拆开礼物</dt><dd id="sum-opened">3 / 3</dd></div>
+          </dl>
+          <div class="summary__actions">
+            <button id="btn-replay" class="btn btn--primary" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-replay" /></svg>
+              <span>再拆一轮</span>
+            </button>
+            <button id="btn-home" class="btn btn--ghost" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home" /></svg>
+              <span>回到首页</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
