@@ -168,13 +168,16 @@
       <section id="reward-card" class="reward-card" aria-live="polite">
         <div class="reward-card__inner">
           <div class="reward__badge">
+            <div id="reward-tier" class="reward__tier">
+              <strong id="reward-tier-tag">N</strong>
+              <span id="reward-tier-label">普通</span>
+            </div>
             <div id="reward-stars" class="reward__stars" aria-hidden="true"></div>
-            <span id="reward-rarity" class="reward__rarity">经典</span>
           </div>
           <div class="reward__copy">
             <p id="reward-kicker" class="reward__kicker">拆出惊喜 · 第 1 份</p>
-            <h2 id="reward-name" class="reward__name">星愿红球</h2>
-            <p id="reward-en" class="reward__en">Star of Wishes</p>
+            <h2 id="reward-name" class="reward__name">冰镇无糖可乐</h2>
+            <p id="reward-en" class="reward__en">Ice-Cold Zero Cola</p>
             <p id="reward-desc" class="reward__desc"></p>
           </div>
           <div class="reward__action">
@@ -195,7 +198,8 @@
           <span class="summary__snow summary__snow--b"><svg viewBox="0 0 24 24"><use href="#i-snow" /></svg></span>
           <p id="summary-kicker" class="eyebrow eyebrow--plain">Merry Christmas</p>
           <h2 id="summary-title" class="summary__title">圣诞快乐！</h2>
-          <p id="summary-sub" class="summary__sub">三份礼物全部拆开，手感真不错。</p>
+          <p id="summary-sub" class="summary__sub">60 秒拆开 0 份圣诞礼物，手速真不错！</p>
+          <div id="sum-tiers" class="summary__tiers" aria-label="稀有度战利品"></div>
           <div class="summary__score">
             <span class="summary__score-label">本轮得分</span>
             <strong id="summary-score">1280</strong>
@@ -205,7 +209,7 @@
             <div><dt>拆开礼物</dt><dd id="sum-opened">0 份</dd></div>
             <div><dt>礼物分值</dt><dd id="sum-gifts">+0</dd></div>
             <div><dt>速度奖励</dt><dd id="sum-speed">+0</dd></div>
-            <div><dt>传世挂件</dt><dd id="sum-rare">0 件</dd></div>
+            <div><dt>传说 · 隐藏</dt><dd id="sum-rare">0 件</dd></div>
           </dl>
           <div class="summary__actions">
             <button id="btn-replay" class="btn btn--primary" type="button">
@@ -219,6 +223,19 @@
           </div>
         </div>
       </section>
+
+      <!-- Full-screen FX: camera flash (Leica) & golden scam (hidden troll gift) -->
+      <div id="flash-fx" class="fx-flash" aria-hidden="true"></div>
+      <div id="troll-fx" class="fx-troll" aria-hidden="true">
+        <div class="fx-troll__flash"></div>
+        <div class="fx-troll__rays"></div>
+        <div class="fx-troll__banner">
+          <span class="fx-troll__star">★</span>
+          <strong>终极隐藏款 · 24K</strong>
+          <span class="fx-troll__sub">LEGENDARY JACKPOT · 金光闪闪</span>
+        </div>
+        <div id="troll-sparks" class="fx-troll__sparks"></div>
+      </div>
 
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
     </div>

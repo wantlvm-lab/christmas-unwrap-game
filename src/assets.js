@@ -1,14 +1,22 @@
-// Asset loading: HDRI, PBR textures, wrapping paper, ornament materials.
+// Asset loading: HDRI, PBR textures, wrapping paper, ornament materials, HD gift models.
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { WRAP_DESIGNS, ORNAMENTS } from './data.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DECOR_ORNAMENT_TEX, WRAP_DESIGNS } from './data.js';
 
-const ORNAMENT_TEX_IDS = ['o001', 'o002', 'o006', 'o007', 'o013', 'o014'];
+// Poly Haven CC0 scanned models (public/assets/gifts/...)
+const GIFT_MODELS = {
+  apple: 'assets/gifts/apple/food_apple_01_1k.gltf',
+  sweetpotato: 'assets/gifts/sweetpotato/sweet_potato_1k.gltf',
+  camera: 'assets/gifts/camera/Camera_01_1k.gltf',
+  coal: 'assets/gifts/coal/rock_07_1k.gltf',
+};
 
 export function loadAssets(renderer, onProgress) {
   const manager = new THREE.LoadingManager();
   const texLoader = new THREE.TextureLoader(manager);
   const rgbeLoader = new RGBELoader(manager);
+  const gltfLoader = new GLTFLoader(manager);
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   let progressCb = onProgress || (() => {});
@@ -48,6 +56,16 @@ export function loadAssets(renderer, onProgress) {
       );
     });
 
+  const loadGltf = (url) =>
+    new Promise((resolve, reject) => {
+      gltfLoader.load(
+        url,
+        (gltf) => resolve(gltf.scene),
+        undefined,
+        () => reject(new Error(`模型加载失败: ${url}`)),
+      );
+    });
+
   const jobs = {};
 
   jobs.hdri = loadHdr('assets/hdri/christmas_studio_01_2k.hdr');
@@ -78,9 +96,9 @@ export function loadAssets(renderer, onProgress) {
     Object.entries(materialJobs).map(([key, p]) => p.then((t) => [key, t])),
   ).then((entries) => Object.fromEntries(entries));
 
-  // Ornament PBR sets
+  // Ornament PBR sets (used by the static table decorations)
   jobs.ornaments = Promise.all(
-    ORNAMENT_TEX_IDS.map((id) =>
+    DECOR_ORNAMENT_TEX.map((id) =>
       Promise.all([
         loadTex(`assets/ornaments/${id}/color.jpg`, { srgb: true, aniso: 8 }),
         loadTex(`assets/ornaments/${id}/normal.jpg`, { aniso: 4 }),
@@ -93,11 +111,16 @@ export function loadAssets(renderer, onProgress) {
     ),
   ).then((entries) => Object.fromEntries(entries));
 
-  return Promise.all(Object.values(jobs)).then(([hdri, wrap, materials, ornaments]) => ({
+  // HD gift models (Poly Haven scans)
+  jobs.gifts = Promise.all(
+    Object.entries(GIFT_MODELS).map(([key, url]) => loadGltf(url).then((scene) => [key, scene])),
+  ).then((entries) => Object.fromEntries(entries));
+
+  return Promise.all(Object.values(jobs)).then(([hdri, wrap, materials, ornaments, gifts]) => ({
     hdri,
     wrap,
     materials,
     ornaments,
-    ornamentList: ORNAMENTS,
+    gifts,
   }));
 }

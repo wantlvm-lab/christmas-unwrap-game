@@ -1,6 +1,14 @@
 // DOM HUD / overlay controller. All element lookups happen once here.
+import { TIERS } from './data.js';
 
 const $ = (id) => document.getElementById(id);
+
+// Rough rendered width of a gift name in "CJK character" units (digits/latin ≈ half width).
+function nameWeight(str) {
+  let w = 0;
+  for (const ch of str) w += ch.charCodeAt(0) > 0x2e7f ? 1 : ch === ' ' ? 0.3 : 0.56;
+  return w;
+}
 
 export class UI {
   constructor() {
@@ -33,7 +41,9 @@ export class UI {
       swipeGuide: $('swipe-guide'),
       reward: $('reward-card'),
       rewardStars: $('reward-stars'),
-      rewardRarity: $('reward-rarity'),
+      rewardTier: $('reward-tier'),
+      rewardTierTag: $('reward-tier-tag'),
+      rewardTierLabel: $('reward-tier-label'),
       rewardKicker: $('reward-kicker'),
       rewardName: $('reward-name'),
       rewardEn: $('reward-en'),
@@ -51,14 +61,63 @@ export class UI {
       sumSpeed: $('sum-speed'),
       sumRare: $('sum-rare'),
       sumOpened: $('sum-opened'),
+      sumTiers: $('sum-tiers'),
       btnReplay: $('btn-replay'),
       btnHome: $('btn-home'),
       toast: $('toast'),
+      fxFlash: $('flash-fx'),
+      fxTroll: $('troll-fx'),
+      trollSparks: $('troll-sparks'),
     };
     this._toastTimer = null;
     this._bumpTimer = null;
     this._giftBumpTimer = null;
     this._lastTimerText = '';
+    this._fxTimers = new Set();
+    this._initTrollSparks();
+  }
+
+  /* ------------------------------------------------------------- fullscreen FX */
+
+  _initTrollSparks() {
+    const host = this.el.trollSparks;
+    if (!host) return;
+    const chars = ['★', '★', '★', '★', '★', '★'];
+    const colors = ['#ffe27a', '#ff86d9', '#7dffb2', '#7fd0ff', '#b487ff', '#ffffff', '#ffd24a'];
+    for (let i = 0; i < 26; i++) {
+      const s = document.createElement('i');
+      s.textContent = chars[i % chars.length];
+      s.style.left = `${(Math.random() * 100).toFixed(1)}%`;
+      s.style.top = `${(Math.random() * 100).toFixed(1)}%`;
+      s.style.color = colors[i % colors.length];
+      s.style.fontSize = `${(14 + Math.random() * 30).toFixed(0)}px`;
+      s.style.animationDelay = `${(Math.random() * 0.6).toFixed(2)}s`;
+      s.style.animationDuration = `${(0.9 + Math.random() * 0.8).toFixed(2)}s`;
+      host.appendChild(s);
+    }
+  }
+
+  /** Trigger a full-screen effect. kind: 'flash' (camera shutter) | 'troll' (golden scam). */
+  playFx(kind) {
+    this.clearFx();
+    const el = kind === 'troll' ? this.el.fxTroll : kind === 'flash' ? this.el.fxFlash : null;
+    if (!el) return;
+    el.classList.remove('is-on');
+    void el.offsetWidth;
+    el.classList.add('is-on');
+    const ms = kind === 'troll' ? 2100 : 520;
+    const id = setTimeout(() => {
+      el.classList.remove('is-on');
+      this._fxTimers.delete(id);
+    }, ms);
+    this._fxTimers.add(id);
+  }
+
+  clearFx() {
+    for (const id of this._fxTimers) clearTimeout(id);
+    this._fxTimers.clear();
+    this.el.fxFlash?.classList.remove('is-on');
+    this.el.fxTroll?.classList.remove('is-on');
   }
 
   /* --------------------------------------------------------------- loading */
@@ -209,13 +268,19 @@ export class UI {
   /* ------------------------------------------------------------ reward card */
 
   showReward(data) {
-    const { gift, index, total, points, speedBonus } = data;
+    const { gift, index, points, speedBonus } = data;
+    const tier = TIERS.find((t) => t.key === gift.tier) || TIERS[0];
     let stars = '';
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       stars += `<svg viewBox="0 0 24 24" aria-hidden="true" class="${i < gift.rarity ? 'is-lit' : ''}"><use href="#i-star"></use></svg>`;
     }
     this.el.rewardStars.innerHTML = stars;
-    this.el.rewardRarity.textContent = data.rarityLabel;
+    if (this.el.rewardTierTag) this.el.rewardTierTag.textContent = tier.tag;
+    if (this.el.rewardTierLabel) this.el.rewardTierLabel.textContent = data.rarityLabel || tier.label;
+    this.el.reward.dataset.tier = tier.key;
+    const w = nameWeight(gift.name);
+    this.el.rewardName.classList.toggle('is-long', w > 8.3 && w <= 10.6);
+    this.el.rewardName.classList.toggle('is-xlong', w > 10.6);
     this.el.rewardKicker.textContent = `拆出惊喜 · 第 ${index + 1} 份`;
     this.el.rewardName.textContent = gift.name;
     this.el.rewardEn.textContent = gift.en;
@@ -235,14 +300,26 @@ export class UI {
   /* ---------------------------------------------------------------- summary */
 
   showSummary(data) {
-    const { opened, legendaryCount = 0, score, best, isNewBest, giftPoints, speedPoints } = data;
+    const {
+      opened,
+      legendaryCount = 0,
+      hiddenCount = 0,
+      rarityCounts = null,
+      score,
+      best,
+      isNewBest,
+      giftPoints,
+      speedPoints,
+    } = data;
     this.el.summaryKicker.textContent = opened > 0 ? 'Merry Christmas' : 'Time’s Up';
-    this.el.summaryTitle.textContent = opened >= 6 ? '满载而归！' : opened > 0 ? '圣诞快乐！' : '时间到！';
+    this.el.summaryTitle.textContent = hiddenCount > 0 ? '欧皇附体！' : opened >= 6 ? '满载而归！' : opened > 0 ? '圣诞快乐！' : '时间到！';
     this.el.summarySub.textContent =
       opened > 0
-        ? legendaryCount > 0
-          ? `60 秒一共拆开 ${opened} 份礼物，其中 ${legendaryCount} 件传世珍藏！`
-          : `60 秒一共拆开 ${opened} 份圣诞礼物，手速真不错！`
+        ? hiddenCount > 0
+          ? `60 秒拆开 ${opened} 份礼物，居然触发了 ${hiddenCount} 件隐藏款彩蛋！`
+          : legendaryCount > 0
+            ? `60 秒一共拆开 ${opened} 份礼物，其中 ${legendaryCount} 件传说级大货！`
+            : `60 秒一共拆开 ${opened} 份圣诞礼物，手速真不错！`
         : '时间到啦，这一轮还没拆开礼物，再试一次吧。';
     this.el.summaryScore.textContent = String(score);
     this.el.summaryBest.textContent = isNewBest ? `新纪录！最佳 ${best}` : `最佳纪录 ${best}`;
@@ -251,6 +328,24 @@ export class UI {
     this.el.sumGifts.textContent = `+${giftPoints}`;
     this.el.sumSpeed.textContent = `+${speedPoints}`;
     if (this.el.sumRare) this.el.sumRare.textContent = `${legendaryCount} 件`;
+    if (this.el.sumTiers) {
+      if (rarityCounts) {
+        const order = ['HIDDEN', 'SSR', 'SR', 'R', 'N'];
+        const chips = [];
+        for (const key of order) {
+          const t = TIERS.find((x) => x.key === key);
+          const n = rarityCounts[t.level] || 0;
+          // Normal tier only shown when nothing better dropped or it's the only content
+          if (!n || (key === 'N' && (rarityCounts[2] || rarityCounts[3] || rarityCounts[4] || rarityCounts[5]))) continue;
+          chips.push(`<span class="tier-chip tier-chip--${t.key}">${t.key === 'HIDDEN' ? '隐藏' : t.tag} · ${t.label} ×${n}</span>`);
+        }
+        this.el.sumTiers.innerHTML = chips.join('');
+        this.el.sumTiers.classList.toggle('is-on', chips.length > 0);
+      } else {
+        this.el.sumTiers.innerHTML = '';
+        this.el.sumTiers.classList.remove('is-on');
+      }
+    }
     this.el.summary.classList.add('is-on');
     this.el.app.classList.add('is-summary');
   }

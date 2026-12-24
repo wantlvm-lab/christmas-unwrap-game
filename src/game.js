@@ -2,20 +2,47 @@
 import * as THREE from 'three';
 import {
   GAME_CONFIG,
-  ORNAMENTS,
   RARITY_LABELS,
   WRAP_DESIGNS,
-  pickWeightedUnique,
+  rollGift,
   shuffle,
 } from './data.js';
 import { BASE_Y, PD, GiftBox } from './giftBox.js';
-import { buildOrnament } from './ornaments.js';
+import { buildGift } from './gifts/index.js';
 import { MAT_TOP } from './scene.js';
 import { clamp, easeInCubic, easeOutBack, lerp } from './utils.js';
 
 const _cue = new THREE.Vector3();
 const _ndc = new THREE.Vector2();
 const _tmp = new THREE.Vector3();
+
+// Per-rarity burst FX (index = rarity level 1..5).
+const TIER_FX = {
+  1: { shake: 0.9, confetti: 90, power: 1.12, sparks: 34 },
+  2: { shake: 1.05, confetti: 115, power: 1.18, sparks: 42 },
+  3: { shake: 1.2, confetti: 140, power: 1.25, sparks: 52 },
+  4: { shake: 1.45, confetti: 180, power: 1.34, sparks: 68 },
+  5: { shake: 1.72, confetti: 230, power: 1.46, sparks: 88 },
+};
+const TIER_SPARK = {
+  1: ['#ffe6a8', '#fff3d6', '#d8e4e0'],
+  2: ['#9fd0ff', '#e6f2ff', '#ffe6a8'],
+  3: ['#c9a2ff', '#e8d6ff', '#ffe6a8'],
+  4: ['#ffd76a', '#fff0b8', '#ffb838', '#ffffff'],
+  5: ['#ff86d9', '#ffd76a', '#7dffb2', '#7fd0ff', '#b487ff', '#ffffff'],
+};
+const TIER_CONFETTI = {
+  2: ['#6db5ff', '#a8d8ff', '#ffffff', '#ffe6a8', '#ffd76a'],
+  3: ['#c08bff', '#e0c4ff', '#ffd76a', '#fff0b8', '#6db5ff', '#ff86d9'],
+  4: ['#ffd76a', '#ffe9a8', '#ffb838', '#fff6d8', '#f2c14e', '#ffffff'],
+  5: ['#ff86d9', '#ffd76a', '#7dffb2', '#7fd0ff', '#b487ff', '#ff8a4a', '#ffffff'],
+};
+
+// Reveal framing: a larger hero floating above the box. The glow light is kept
+// modest so white/pale gifts keep their surface detail instead of clipping.
+export const ORN_SCALE = 1.45;
+export const ORN_LIFT = 2.3;
+export const ORN_LIGHT = 3.0;
 
 export class Game {
   constructor({ stage, assets, ui, audio }) {
@@ -35,7 +62,6 @@ export class Game {
     this.raycaster = new THREE.Raycaster();
 
     this.state = 'boot';
-    this.giftBag = [];
     this.designBag = [];
     this.currentGift = null;
     this._lastGiftId = null;
@@ -43,6 +69,8 @@ export class Game {
     this.giftIndex = 0;
     this.opened = 0;
     this.legendaryCount = 0;
+    this.rarityCounts = [0, 0, 0, 0, 0, 0];
+    this._revealHold = 1.4;
     this.score = 0;
     this.timeLeft = GAME_CONFIG.ROUND_SECONDS;
     this.timerRunning = false;
@@ -77,6 +105,7 @@ export class Game {
 
   enterTitle() {
     this._cleanupOrnament();
+    this.ui.clearFx();
     this.state = 'title';
     this.timerRunning = false;
     this.dragMode = null;
@@ -100,11 +129,11 @@ export class Game {
 
   startRound() {
     this._cleanupOrnament();
+    this.ui.clearFx();
     this.audio.stopAllLoops();
     this.ui.hideTitle();
     this.ui.hideSummary();
 
-    this.giftBag = [];
     this.designBag = [];
     this.currentGift = null;
     this._lastGiftId = null;
@@ -112,6 +141,7 @@ export class Game {
     this.giftIndex = 0;
     this.opened = 0;
     this.legendaryCount = 0;
+    this.rarityCounts = [0, 0, 0, 0, 0, 0];
     this.score = 0;
     this.timeLeft = GAME_CONFIG.ROUND_SECONDS;
     this.timerRunning = false;
@@ -136,14 +166,7 @@ export class Game {
   }
 
   _nextGift() {
-    if (!this.giftBag.length) {
-      this.giftBag = pickWeightedUnique(ORNAMENTS, ORNAMENTS.length);
-      // Avoid immediate back-to-back duplicate when a fresh bag starts
-      if (this.giftBag.length > 1 && this.giftBag[0].id === this._lastGiftId) {
-        this.giftBag.push(this.giftBag.shift());
-      }
-    }
-    const gift = this.giftBag.shift();
+    const gift = rollGift(Math.random, this._lastGiftId);
     this._lastGiftId = gift.id;
     return gift;
   }
@@ -277,26 +300,42 @@ export class Game {
       Math.round((GAME_CONFIG.SPEED_WINDOW - this.giftElapsed) * GAME_CONFIG.SPEED_RATE),
     );
     this.currentGain = { gift, points: gift.points, speedBonus };
+    const r = gift.rarity;
+    const tfx = TIER_FX[r] || TIER_FX[1];
+    const fxTier = gift.fx === 'troll' ? 5 : r;
 
-    // Camera & FX
+    // Camera & FX — scale with rarity; hidden "troll" gift goes all-out first
     this.stage.setViewMode('reveal');
-    this.stage.shake(1.15);
+    this.stage.shake(fxTier === 5 && gift.fx === 'troll' ? 1.95 : tfx.shake);
     this.stage.confetti.burst(_tmp.set(0, BASE_Y + 1.82, 0.12), {
-      count: 130,
-      power: 1.2,
+      count: gift.fx === 'troll' ? 250 : tfx.confetti,
+      power: gift.fx === 'troll' ? 1.5 : tfx.power,
       floorY: MAT_TOP + 0.014,
+      colors: TIER_CONFETTI[fxTier] || null,
     });
     this.stage.sparkles.emit({
       position: _tmp.set(0, BASE_Y + 1.98, 0.16),
-      count: 46,
-      colors: ['#ffe6a8', '#fff3d6', gift.glow],
-      speed: 2.9,
-      up: 0.85,
+      count: gift.fx === 'troll' ? 110 : tfx.sparks,
+      colors: [...(TIER_SPARK[fxTier] || TIER_SPARK[1]), gift.glow],
+      speed: 2.6 + fxTier * 0.16,
+      up: 0.8 + fxTier * 0.04,
       spread: 0.5,
       life: 1.5,
-      size: 0.24,
+      size: 0.22 + fxTier * 0.012,
       gravity: -1.1,
     });
+    this._revealHold = gift.fx === 'troll' ? 2.0 : 1.4 + (r >= 4 ? 0.1 : 0);
+
+    if (gift.fx === 'flash') {
+      // 徕卡：咔嚓闪光灯
+      this.ui.playFx('flash');
+      this.audio.shutter(0.14);
+    } else if (gift.fx === 'troll') {
+      // 黄金热翔：先用满屏金光 + 彩虹粒子诈骗一下
+      this.ui.playFx('troll');
+      this.audio.trollFanfare();
+      this.audio.sparkle(14, 0.1);
+    }
 
     this.ui.setHint({ icon: 'i-pointer', text: '', key: '', off: true, pulse: false });
     this.ui.setTearMeter(false, 0);
@@ -310,14 +349,15 @@ export class Game {
 
   _spawnRevealOrnament(gift) {
     this._cleanupOrnament();
-    const orn = buildOrnament(gift, this.assets, { rotY: gift.rotY });
+    const orn = buildGift(gift, this.assets);
     const startY = 0.78;
-    const targetY = BASE_Y + 2.22;
-    orn.scale.setScalar(1.2);
+    const targetY = BASE_Y + ORN_LIFT;
+    orn.scale.setScalar(ORN_SCALE);
     orn.position.set(0, startY, 0);
     this.stage.scene.add(orn);
     this.ornament = orn;
-    this.ornReveal = { t: 0, startY, targetY };
+    orn.userData.baseRy = orn.rotation.y;
+    this.ornReveal = { t: 0, startY, targetY, scale: ORN_SCALE };
     this._sparkleAcc = 0;
 
     const light = this.stage.ornamentLight;
@@ -334,21 +374,40 @@ export class Game {
     this.state = 'reveal';
     this.stage.canvas.style.cursor = 'pointer';
     const gift = g.gift;
+    const r = gift.rarity;
     this.ui.showReward({
       gift,
       index: this.giftIndex,
       points: g.points,
       speedBonus: g.speedBonus,
-      rarityLabel: RARITY_LABELS[gift.rarity],
+      rarityLabel: RARITY_LABELS[r],
     });
-    this.audio.chime(gift.rarity);
-    this.audio.sparkle(4 + gift.rarity * 3);
+    this.audio.chime(r);
+    this.audio.sparkle(3 + r * 2);
 
     this.totals.giftPoints += g.points;
     this.totals.speedPoints += g.speedBonus;
-    if (gift.rarity >= 3) this.legendaryCount += 1;
+    if (r >= 4) this.legendaryCount += 1;
+    this.rarityCounts[r] = (this.rarityCounts[r] || 0) + 1;
     this.score += g.points + g.speedBonus;
     this.ui.setScore(this.score, true);
+
+    // High-rarity cards get an extra celebration pop around the item
+    if (r >= 4 && this.ornament) {
+      this.stage.shake(0.3 + (r - 4) * 0.25);
+      this.stage.sparkles.emit({
+        position: _tmp.copy(this.ornament.position),
+        count: 34 + (r - 4) * 26,
+        colors: TIER_SPARK[r],
+        speed: 1.9,
+        up: 0.7,
+        spread: 0.55,
+        life: 1.2,
+        size: 0.22,
+        gravity: -0.7,
+      });
+      this.audio.sparkle(6 + (r - 4) * 6, 0.12);
+    }
   }
 
   collect() {
@@ -360,6 +419,7 @@ export class Game {
     this.stage.canvas.style.cursor = 'default';
     this.audio.collect();
     this.ui.hideReward();
+    this.ui.clearFx();
     this.opened += 1;
     this.ui.setOpenedCount(this.opened, true);
     if (this.ornament) {
@@ -417,6 +477,7 @@ export class Game {
     this.box.endStroke();
     this.audio.stopAllLoops();
     this._cleanupOrnament();
+    this.ui.clearFx();
     this.stage.canvas.style.cursor = 'default';
 
     this.ui.setHint({ icon: 'i-pointer', text: '', key: '', off: true, pulse: false });
@@ -436,6 +497,8 @@ export class Game {
     this.ui.showSummary({
       opened: this.opened,
       legendaryCount: this.legendaryCount,
+      rarityCounts: this.rarityCounts,
+      hiddenCount: this.rarityCounts[5] || 0,
       score: total,
       best,
       isNewBest,
@@ -857,32 +920,42 @@ export class Game {
     if (this.ornament && this.ornReveal) {
       const r = this.ornReveal;
       const light = this.stage.ornamentLight;
+      const orn = this.ornament;
+      const gift = this.currentGain ? this.currentGain.gift : null;
+      const fxEnv = { sparkles: this.stage.sparkles };
       if (this.state === 'burst' || this.state === 'reveal') {
         r.t += dt;
         const k = easeOutBack(clamp(r.t / 0.95, 0, 1), 1.1);
         let y = lerp(r.startY, r.targetY, k);
         if (r.t > 0.95) y += Math.sin((r.t - 0.95) * 1.9) * 0.055;
-        this.ornament.position.y = y;
-        this.ornament.rotation.y += dt * (0.35 + 0.65 * Math.min(1, r.t / 1.3));
-        const targetIntensity = r.t < 0.95 ? 9 * clamp(r.t / 0.6, 0, 1) : 7.5 + Math.sin(t * 2.3) * 1.4;
+        orn.position.y = y;
+        // Showcase sway around each gift's hero angle so the front stays readable
+        const baseRy = orn.userData.baseRy || 0;
+        orn.rotation.y = baseRy + Math.sin(r.t * 0.85) * 0.62;
+        if (orn.userData.tick) orn.userData.tick(dt, r.t, fxEnv);
+        const tierK = gift ? 1 + (gift.rarity - 1) * 0.1 : 1;
+        const baseI = ORN_LIGHT * tierK;
+        const targetIntensity = r.t < 0.95 ? baseI * 1.25 * clamp(r.t / 0.6, 0, 1) : baseI + Math.sin(t * 2.3) * 0.35;
         light.intensity += (targetIntensity - light.intensity) * Math.min(1, dt * 6);
 
         // Sparkle drift around the ornament
         this._sparkleAcc += dt;
-        if (this._sparkleAcc > 0.085 && r.t > 0.3) {
+        const ringEvery = 0.085;
+        if (this._sparkleAcc > ringEvery && r.t > 0.3) {
           this._sparkleAcc = 0;
-          const gift = this.currentGain ? this.currentGain.gift : null;
           const a = Math.random() * Math.PI * 2;
-          const rr = 0.42 + Math.random() * 0.22;
+          const aura = (orn.userData.auraR || 0.56) * (ORN_SCALE / 1.2);
+          const rr = aura * (0.86 + Math.random() * 0.42);
           _tmp.set(
-            this.ornament.position.x + Math.cos(a) * rr,
-            this.ornament.position.y + (Math.random() - 0.35) * 0.7,
-            this.ornament.position.z + Math.sin(a) * rr * 0.6 + 0.15,
+            orn.position.x + Math.cos(a) * rr,
+            orn.position.y + (Math.random() - 0.35) * 0.7,
+            orn.position.z + Math.sin(a) * rr * 0.6 + 0.15,
           );
+          const tier = gift ? gift.rarity : 1;
           this.stage.sparkles.emit({
             position: _tmp,
             count: 1,
-            colors: [gift ? gift.glow : '#ffe6a8', '#ffe9b8', '#ffffff'],
+            colors: [gift ? gift.glow : '#ffe6a8', ...(TIER_SPARK[tier] || TIER_SPARK[1]), '#ffffff'],
             speed: 0.32,
             up: 0.55,
             spread: 0.12,
@@ -896,21 +969,23 @@ export class Game {
 
         if (this.state === 'burst') {
           this.revealTimer += dt;
-          if (this.revealTimer >= 1.4) this._showReward();
+          if (this.revealTimer >= this._revealHold) this._showReward();
         } else if (this.state === 'reveal' && this.cardShown) {
           this._rewardAge += dt;
         }
       } else if (this.state === 'collecting') {
         this.collectT += dt;
+        r.t += dt;
+        if (orn.userData.tick) orn.userData.tick(dt, r.t, fxEnv);
         const ck = clamp(this.collectT / 0.62, 0, 1);
         const e = easeInCubic(ck);
-        this.ornament.position.set(
+        orn.position.set(
           this.collectFrom.x,
           this.collectFrom.y + e * 2.4,
           this.collectFrom.z - e * 0.35,
         );
-        this.ornament.rotation.y += dt * (0.6 + e * 11);
-        this.ornament.scale.setScalar(1.2 * Math.max(0.02, 1 - e * 0.94));
+        orn.rotation.y += dt * (0.6 + e * 11);
+        orn.scale.setScalar(r.scale * Math.max(0.02, 1 - e * 0.94));
         light.intensity = Math.max(0, light.intensity * Math.max(0, 1 - dt * 5));
         if (ck >= 1) {
           this._cleanupOrnament();

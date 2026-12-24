@@ -1,6 +1,17 @@
 # Credits & Licenses
 
-本项目的 3D 模型（礼盒、缎带、飞屑等）由代码程序化生成；贴图、HDRI 与字体为第三方免费素材，来源与授权如下。
+本项目中的礼盒、缎带、飞屑以及 28 件礼物里的 24 件由代码程序化生成；另有 4 件礼物使用 Poly Haven 的 CC0 高清扫描模型。其余贴图、HDRI 与字体为第三方免费素材，来源与授权如下。
+
+## 3D 模型（Poly Haven，CC0）
+
+| 文件 | 素材 | 用在哪里 | 来源 | 授权 |
+| --- | --- | --- | --- | --- |
+| `public/assets/gifts/apple/*` | Food Apple 01 (1K) | 套网套的平安果（N） | [Poly Haven](https://polyhaven.com/a/food_apple_01) | CC0 |
+| `public/assets/gifts/sweetpotato/*` | Sweet Potato (1K) | 街头热烤红薯（N） | [Poly Haven](https://polyhaven.com/a/sweet_potato) | CC0 |
+| `public/assets/gifts/coal/*` | Rock 07 (1K) | 圣诞老人的差评煤块（N） | [Poly Haven](https://polyhaven.com/a/rock_07) | CC0 |
+| `public/assets/gifts/camera/*` | Camera 01 (1K) | 徕卡复古旁轴相机（SR） | [Poly Haven](https://polyhaven.com/a/camera_01) | CC0 |
+
+以上模型均直接下载自 Poly Haven（1K glTF + 贴图），未做额外修改，仅在运行时做缩放与摆位。
 
 ## HDRI
 
@@ -22,12 +33,9 @@
 | --- | --- | --- | --- |
 | `public/assets/paper/liner_*` | Paper 001 | [ambientCG](https://ambientcg.com/view?id=Paper001) | CC0 |
 | `public/assets/paper/crease_*` | Paper 003 | [ambientCG](https://ambientcg.com/view?id=Paper003) | CC0 |
-| `public/assets/ornaments/o001/*` | Christmas Tree Ornament 001 | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament001) | CC0 |
-| `public/assets/ornaments/o002/*` | Christmas Tree Ornament 002 | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament002) | CC0 |
-| `public/assets/ornaments/o006/*` | Christmas Tree Ornament 006 | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament006) | CC0 |
-| `public/assets/ornaments/o007/*` | Christmas Tree Ornament 007 | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament007) | CC0 |
-| `public/assets/ornaments/o013/*` | Christmas Tree Ornament 013 | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament013) | CC0 |
-| `public/assets/ornaments/o014/*` | Christmas Tree Ornament 014 | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament014) | CC0 |
+| `public/assets/ornaments/o001/*` | Christmas Tree Ornament 001（桌面静态装饰） | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament001) | CC0 |
+| `public/assets/ornaments/o002/*` | Christmas Tree Ornament 002（桌面静态装饰） | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament002) | CC0 |
+| `public/assets/ornaments/o013/*` | Christmas Tree Ornament 013（桌面静态装饰） | [ambientCG](https://ambientcg.com/view?id=ChristmasTreeOrnament013) | CC0 |
 
 ## 包装纸图案（Solflare）
 

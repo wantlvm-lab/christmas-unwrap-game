@@ -1,0 +1,1171 @@
+// N 普通 — twelve everyday "meh" gifts, hand-built with love (and a little pity).
+import * as THREE from 'three';
+import {
+  MAT,
+  TAU,
+  basic,
+  createBubbles,
+  createSteam,
+  cyl,
+  emitLocal,
+  glowSprite,
+  lathe,
+  mk,
+  noiseTex,
+  phys,
+  rbox,
+  seeded,
+  shared,
+  sph,
+  std,
+  sweep,
+  tex,
+  torus,
+  tube,
+} from './materials.js';
+
+/* -------------------------------------------------- 冰镇无糖可乐 */
+
+export function buildCola() {
+  const group = new THREE.Group();
+  const R = 0.2;
+  const H = 0.56;
+
+  const labelTex = tex(1024, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#0a0b0e';
+    ctx.fillRect(0, 0, w, h);
+    const design = (cx) => {
+      ctx.save();
+      ctx.translate(cx, 0);
+      // red ribbon swoosh
+      ctx.fillStyle = '#d81f2c';
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.24, h * 0.6);
+      ctx.bezierCurveTo(-w * 0.12, h * 0.28, -w * 0.03, h * 0.62, 0, h * 0.47);
+      ctx.bezierCurveTo(w * 0.04, h * 0.3, w * 0.14, h * 0.5, w * 0.24, h * 0.3);
+      ctx.lineTo(w * 0.24, h * 0.44);
+      ctx.bezierCurveTo(w * 0.14, h * 0.66, w * 0.05, h * 0.46, 0, h * 0.66);
+      ctx.bezierCurveTo(-w * 0.04, h * 0.84, -w * 0.13, h * 0.5, -w * 0.24, h * 0.82);
+      ctx.closePath();
+      ctx.fill();
+      // big word mark
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'italic 900 86px "Arial Black", Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ZERO', 0, h * 0.33);
+      ctx.fillStyle = '#ff3b3b';
+      ctx.font = 'bold 30px "Arial Black", Impact, sans-serif';
+      ctx.fillText('SUGAR · COLA', 0, h * 0.47);
+      ctx.fillStyle = '#f2f2f2';
+      ctx.font = 'bold 34px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('无糖可乐', 0, h * 0.79);
+      ctx.font = 'bold 18px Arial, sans-serif';
+      ctx.fillStyle = '#b9c0c9';
+      ctx.fillText('0 kcal · 330 ml · ICE COLD', 0, h * 0.9);
+      ctx.restore();
+    };
+    design(w * 0.25);
+    design(w * 0.75);
+  });
+
+  const bodyMat = std({ map: labelTex, metalness: 0.62, roughness: 0.26, envMapIntensity: 1.25 });
+  const body = mk(cyl(R, R, H, 56, true), bodyMat, { cast: true });
+  group.add(body);
+
+  // aluminum shoulder / base / lid
+  const alu = std({ color: 0xd8dde2, metalness: 1, roughness: 0.22, envMapIntensity: 1.35 });
+  const top = lathe(
+    [
+      [R, H / 2 - 0.002],
+      [R, H / 2 + 0.022],
+      [0.186, H / 2 + 0.048],
+      [0.172, H / 2 + 0.064],
+      [0.168, H / 2 + 0.07],
+    ],
+    56,
+  );
+  group.add(mk(top, alu));
+  group.add(mk(torus(0.168, 0.007, 8, 56), alu, { y: H / 2 + 0.07, rx: Math.PI / 2 }));
+  const lidMat = std({ color: 0xcfd4d9, metalness: 1, roughness: 0.3, envMapIntensity: 1.1 });
+  group.add(mk(cyl(0.167, 0.167, 0.008, 48), lidMat, { y: H / 2 + 0.064 }));
+  group.add(mk(torus(0.09, 0.006, 6, 32), alu, { y: H / 2 + 0.069, rx: Math.PI / 2, x: 0.03 }));
+  // pull tab
+  const tab = new THREE.Group();
+  tab.add(mk(rbox(0.055, 0.008, 0.1, 0.003, 2), alu, { cast: false }));
+  tab.add(mk(torus(0.022, 0.006, 6, 20), alu, { x: 0.024, y: 0.001, rx: Math.PI / 2, cast: false }));
+  tab.position.set(-0.02, H / 2 + 0.072, 0.0);
+  tab.rotation.y = 0.35;
+  group.add(tab);
+  const bottom = lathe(
+    [
+      [0.168, -H / 2 - 0.03],
+      [0.182, -H / 2 - 0.02],
+      [R, -H / 2 + 0.002],
+    ],
+    56,
+  );
+  group.add(mk(bottom, alu, { rx: Math.PI }));
+
+  // condensation droplets
+  const dropMat = phys({
+    color: 0xffffff,
+    metalness: 0,
+    roughness: 0.02,
+    clearcoat: 1,
+    clearcoatRoughness: 0.02,
+    transparent: true,
+    opacity: 0.7,
+    envMapIntensity: 2.3,
+    depthWrite: false,
+  });
+  const dropGeo = sph(1, 10, 8);
+  const rnd = seeded(21);
+  for (let i = 0; i < 46; i++) {
+    const a = rnd() * TAU;
+    const y = -H / 2 + 0.03 + rnd() * (H - 0.06);
+    const s = 0.011 + rnd() * 0.013;
+    const d = mk(dropGeo, dropMat, {
+      x: Math.sin(a) * (R + 0.002),
+      y,
+      z: Math.cos(a) * (R + 0.002),
+      sx: s * (0.8 + rnd() * 0.5),
+      sy: s * (1.1 + rnd() * 0.9),
+      sz: s * 0.42,
+      cast: false,
+    });
+    d.rotation.y = a;
+    d.rotation.z = (rnd() - 0.5) * 0.4;
+    group.add(d);
+  }
+
+  // fizz bubbles
+  const bubbles = createBubbles({
+    count: 18,
+    color: 0xffe9e0,
+    radius: 0.31,
+    radiusJitter: 0.09,
+    yMin: -0.3,
+    yMax: 0.48,
+    size: 0.028,
+    opacity: 0.34,
+  });
+  group.add(bubbles.group);
+
+  group.userData.tick = (dt, t) => bubbles.update(dt, t);
+  return group;
+}
+
+/* -------------------------------------------------- 街头热烤红薯 */
+
+/* -------------------------------------------------- 落单的圣诞袜 */
+
+export function buildStocking() {
+  const group = new THREE.Group();
+  const sway = new THREE.Group(); // pivot at the top cuff
+  sway.position.y = 0.4;
+  group.add(sway);
+  const body = new THREE.Group();
+  body.position.y = -0.4;
+  sway.add(body);
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.135, 0.33);
+  shape.lineTo(0.135, 0.33);
+  shape.lineTo(0.135, -0.04);
+  shape.quadraticCurveTo(0.14, -0.13, 0.25, -0.16);
+  shape.lineTo(0.31, -0.175);
+  shape.quadraticCurveTo(0.39, -0.2, 0.385, -0.27);
+  shape.quadraticCurveTo(0.37, -0.34, 0.27, -0.34);
+  shape.lineTo(0.02, -0.34);
+  shape.quadraticCurveTo(-0.145, -0.35, -0.145, -0.2);
+  shape.lineTo(-0.14, 0.1);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.075,
+    bevelEnabled: true,
+    bevelThickness: 0.03,
+    bevelSize: 0.03,
+    bevelSegments: 3,
+    curveSegments: 16,
+  });
+  geo.translate(0, 0, -0.0375);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+
+  // Normalized planar UVs + knitted jacquard texture
+  const uv = geo.attributes.uv;
+  const pos = geo.attributes.position;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (pos.getX(i) - bb.min.x) / (bb.max.x - bb.min.x), (pos.getY(i) - bb.min.y) / (bb.max.y - bb.min.y));
+  }
+  uv.needsUpdate = true;
+
+  const knit = tex(512, 1024, (ctx, w, h) => {
+    // base red knit
+    ctx.fillStyle = '#c0202e';
+    ctx.fillRect(0, 0, w, h);
+    // stitch rows
+    const stitch = (alpha, color) => {
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 2.4;
+      for (let y = 0; y < h; y += 13) {
+        for (let x = (Math.round(y / 13) % 2) * 7; x < w; x += 14) {
+          ctx.beginPath();
+          ctx.moveTo(x - 4, y);
+          ctx.lineTo(x, y + 8);
+          ctx.lineTo(x + 4, y);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+    stitch(0.32, '#8f1420');
+    stitch(0.16, '#ff8a8a');
+
+    // white cuff band (top of canvas = top of sock)
+    const band = (y0, y1, col = '#f4efe2') => {
+      ctx.fillStyle = col;
+      ctx.fillRect(0, y0, w, y1 - y0);
+    };
+    band(0, 96);
+    ctx.fillStyle = '#d8d0bd';
+    for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 4, 96);
+    band(108, 122);
+    // fair-isle snowflake band
+    const flake = (cx, cy, r) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = '#f4efe2';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -r);
+        ctx.moveTo(0, -r * 0.55);
+        ctx.lineTo(r * 0.3, -r * 0.8);
+        ctx.moveTo(0, -r * 0.55);
+        ctx.lineTo(-r * 0.3, -r * 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    for (let i = 0; i < 3; i++) flake(85 + i * 170, 215, 52);
+    flake(256, 310, 26);
+    // zigzag chevron rows
+    ctx.strokeStyle = '#f4efe2';
+    ctx.lineWidth = 7;
+    for (const yy of [385, 415]) {
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 32) {
+        const y = yy + ((x / 32) % 2 === 0 ? -14 : 14);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // scattered tiny snow dots
+    ctx.fillStyle = '#f4efe2';
+    for (let i = 0; i < 46; i++) {
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, 470 + Math.random() * 430, 4 + Math.random() * 4, 0, TAU);
+      ctx.fill();
+    }
+    // white heel (bottom-left) and toe (bottom-right)
+    ctx.fillStyle = '#f4efe2';
+    ctx.beginPath();
+    ctx.ellipse(18, 905, 105, 150, 0, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(500, 875, 130, 170, 0, 0, TAU);
+    ctx.fill();
+    // re-run stitches over white patches so they read as knit
+    ctx.globalCompositeOperation = 'source-atop';
+    stitch(0.12, '#6b4a3a');
+    ctx.globalCompositeOperation = 'source-over';
+  });
+
+  const sockMat = std({ map: knit, roughness: 0.94, metalness: 0, envMapIntensity: 0.35 });
+  const sock = mk(geo, sockMat);
+  body.add(sock);
+
+  // fluffy white cuff
+  const fuzzTex = tex(256, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#f5f0e4';
+    ctx.fillRect(0, 0, w, h);
+    const rnd = seeded(5);
+    for (let x = 0; x < w; x += 10) {
+      ctx.fillStyle = `rgba(190,180,160,${0.25 + rnd() * 0.2})`;
+      ctx.fillRect(x, 0, 3, h);
+      ctx.fillStyle = `rgba(255,255,255,${0.5 + rnd() * 0.3})`;
+      ctx.fillRect(x + 5, 0, 3, h);
+    }
+  });
+  const cuffMat = std({ map: fuzzTex, roughness: 1, metalness: 0, envMapIntensity: 0.3 });
+  const cuff = mk(rbox(0.37, 0.13, 0.2, 0.055, 4), cuffMat, { y: 0.325, cast: true });
+  body.add(cuff);
+  // hanging loop
+  const loopMat = std({ color: 0xf4efe2, roughness: 0.9 });
+  body.add(mk(torus(0.045, 0.013, 8, 24, Math.PI), loopMat, { y: 0.395, x: -0.08, rz: 0.35 }));
+
+  group.userData.tick = (dt, t) => {
+    sway.rotation.z = Math.sin(t * 1.75) * 0.11;
+    sway.rotation.x = Math.sin(t * 1.3 + 0.8) * 0.05;
+  };
+  return group;
+}
+
+/* -------------------------------------------------- 半卷透明胶带 */
+
+export function buildTape() {
+  const group = new THREE.Group();
+  const roll = new THREE.Group();
+  group.add(roll);
+
+  // cardboard core (axis along Z)
+  const coreTex = tex(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#ece7dc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#c8202e';
+    ctx.fillRect(0, 0, w, 16);
+    ctx.fillStyle = '#2b6cb0';
+    ctx.font = 'bold 34px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < 3; i++) ctx.fillText('CLEAR TAPE · 48mm × 50m', 130 + i * 340, h * 0.56);
+    ctx.fillStyle = '#c9bfa8';
+    for (let x = 0; x < w; x += 26) ctx.fillRect(x, 0, 2, h);
+  });
+  const coreMat = std({ map: coreTex, roughness: 0.85, side: THREE.DoubleSide, envMapIntensity: 0.4 });
+  const core = mk(cyl(0.148, 0.148, 0.15, 48, true), coreMat, { rx: Math.PI / 2 });
+  roll.add(core);
+  // cardboard rim rings
+  const card = std({ color: 0xc8a877, roughness: 0.9 });
+  roll.add(mk(torus(0.148, 0.007, 6, 48), card, { z: 0.075 }));
+  roll.add(mk(torus(0.148, 0.007, 6, 48), card, { z: -0.075 }));
+
+  // translucent cellophane body
+  const film = phys({
+    color: 0xfff4d2,
+    metalness: 0,
+    roughness: 0.05,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.24,
+    envMapIntensity: 2.1,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  roll.add(mk(cyl(0.292, 0.292, 0.15, 64, true), film, { rx: Math.PI / 2, cast: false }));
+
+  // layered rings on both faces — the "half roll" look
+  const layerMat = phys({
+    color: 0xfff8e2,
+    metalness: 0,
+    roughness: 0.06,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    transparent: true,
+    opacity: 0.42,
+    envMapIntensity: 2.2,
+    depthWrite: false,
+  });
+  const radii = [0.172, 0.196, 0.22, 0.245, 0.268, 0.286];
+  for (const z of [0.071, -0.071]) {
+    for (let i = 0; i < radii.length; i++) {
+      roll.add(mk(torus(radii[i], 0.0032, 5, 56), layerMat, { z, cast: false }));
+    }
+    // free edge of the outer wrap (partial arc)
+    roll.add(mk(torus(0.291, 0.004, 5, 40, 3.85), layerMat, { z, rz: 0.4, cast: false }));
+  }
+
+  // outer partial wrap (leaves a gap where the tape has been used)
+  const wrapGeo = new THREE.CylinderGeometry(0.297, 0.297, 0.148, 64, 1, true, 0.4, 3.85);
+  const wrapMat = film.clone();
+  wrapMat.opacity = 0.34;
+  roll.add(mk(wrapGeo, wrapMat, { rx: Math.PI / 2, cast: false }));
+
+  // peeling loose end: continues tangentially from the wrap edge, curling away from the roll
+  {
+    const len = 0.24;
+    const thetaEnd = 4.25; // wraps end here (CylinderGeometry: x = r sinθ, z = r cosθ → world (r sinθ, -r cosθ))
+    const P = new THREE.Vector2(0.297 * Math.sin(thetaEnd), -0.297 * Math.cos(thetaEnd));
+    const tangent = new THREE.Vector2(Math.cos(thetaEnd), Math.sin(thetaEnd));
+    const outward = new THREE.Vector2(Math.sin(thetaEnd), -Math.cos(thetaEnd));
+    const g = new THREE.PlaneGeometry(len, 0.148, 16, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) / len + 0.5;
+      const w = p.getY(i);
+      const along = u * len;
+      const curl = u * u * 0.085;
+      p.setXYZ(
+        i,
+        P.x + tangent.x * along + outward.x * curl,
+        P.y + tangent.y * along + outward.y * curl,
+        w + u * u * 0.06,
+      );
+    }
+    g.computeVertexNormals();
+    const stripMat = film.clone();
+    stripMat.opacity = 0.4;
+    stripMat.side = THREE.DoubleSide;
+    const strip = new THREE.Mesh(g, stripMat);
+    strip.castShadow = false;
+    roll.add(strip);
+  }
+
+  roll.rotation.x = 0.04;
+  roll.rotation.y = -0.12;
+  group.rotation.x = -0.1;
+
+  return group;
+}
+
+/* -------------------------------------------------- 2026 年度纯净空气 */
+
+export function buildAir() {
+  const group = new THREE.Group();
+  const W = 0.42;
+  const H = 0.3;
+  const D = 0.42;
+
+  const glassMat = phys({
+    color: 0xdff1ff,
+    metalness: 0,
+    roughness: 0.08,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.28,
+    envMapIntensity: 2.0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const frameMat = std({ color: 0xb9d2e4, metalness: 0.35, roughness: 0.28, envMapIntensity: 1.1 });
+
+  const box = new THREE.Group();
+  box.position.y = -0.08;
+  group.add(box);
+
+  // 5 faces of thin glass + edge frame
+  const t = 0.008;
+  const panels = [
+    [W, H, t, 0, 0, D / 2],
+    [W, H, t, 0, 0, -D / 2],
+    [t, H, D, W / 2, 0, 0],
+    [t, H, D, -W / 2, 0, 0],
+    [W, t, D, 0, -H / 2, 0],
+  ];
+  for (const [w, h, d, x, y, z] of panels) {
+    box.add(mk(new THREE.BoxGeometry(w, h, d), glassMat, { x, y, z, cast: false }));
+  }
+  const strut = 0.014;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      box.add(mk(new THREE.BoxGeometry(strut, H, strut), frameMat, { x: (sx * W) / 2, y: 0, z: (sz * D) / 2, cast: false }));
+    }
+  }
+  for (const sy of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      box.add(mk(new THREE.BoxGeometry(W, strut, strut), frameMat, { x: 0, y: (sy * H) / 2, z: (sz * D) / 2, cast: false }));
+    }
+    for (const sx of [-1, 1]) {
+      box.add(mk(new THREE.BoxGeometry(strut, strut, D), frameMat, { x: (sx * W) / 2, y: (sy * H) / 2, z: 0, cast: false }));
+    }
+  }
+
+  // popped-open lid hinged at the back top edge
+  const lid = new THREE.Group();
+  lid.position.set(0, H / 2, -D / 2);
+  lid.rotation.x = -2.05; // flung open backwards
+  box.add(lid);
+  const lidPanel = mk(new THREE.BoxGeometry(W, t, D), glassMat, { z: D / 2, cast: false });
+  lid.add(lidPanel);
+  for (const sx of [-1, 1]) {
+    lid.add(mk(new THREE.BoxGeometry(strut, strut, D), frameMat, { x: (sx * W) / 2, z: D / 2, cast: false }));
+  }
+  lid.add(mk(new THREE.BoxGeometry(W, strut, strut), frameMat, { z: D, y: 0, cast: false }));
+  lid.add(mk(new THREE.BoxGeometry(W, strut, strut), frameMat, { z: 0.012, y: 0, cast: false }));
+  // hinge cylinders
+  for (const sx of [-0.12, 0.12]) {
+    box.add(mk(cyl(0.012, 0.012, 0.07, 12), frameMat, { x: sx, y: H / 2 + 0.004, z: -D / 2, rz: Math.PI / 2, cast: false }));
+  }
+
+  // certificate label on the front panel
+  const labelTex = tex(512, 300, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(1, '#e6f1fb');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#9cc3e6';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+    ctx.fillStyle = '#1f4f7a';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 48px Georgia, serif';
+    ctx.fillText('PURE AIR', w / 2, 92);
+    ctx.font = 'bold 84px Georgia, serif';
+    ctx.fillStyle = '#2f7ec4';
+    ctx.fillText('2026', w / 2, 186);
+    ctx.font = 'bold 26px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#3a6c93';
+    ctx.fillText('年度纯净空气 · 限定版', w / 2, 232);
+    ctx.font = '20px Arial, sans-serif';
+    ctx.fillStyle = '#7a9bb5';
+    ctx.fillText('0 kcal · 0 kg · NET WT 0.00 g', w / 2, 266);
+  });
+  const labelMat = std({ map: labelTex, roughness: 0.7, metalness: 0, envMapIntensity: 0.4 });
+  box.add(mk(new THREE.PlaneGeometry(0.3, 0.176), labelMat, { z: D / 2 + 0.006, y: -0.015, cast: false }));
+
+  // 两缕白雾
+  const wispA = createSteam({
+    count: 5,
+    color: '#f2f9ff',
+    x: -0.07,
+    y: 0.02,
+    z: 0.02,
+    spread: 0.05,
+    rise: 0.62,
+    size: 0.19,
+    grow: 1.6,
+    opacity: 0.6,
+    duration: 2.2,
+    sway: 0.05,
+  });
+  const wispB = createSteam({
+    count: 5,
+    color: '#eef7ff',
+    x: 0.075,
+    y: -0.03,
+    z: -0.02,
+    spread: 0.05,
+    rise: 0.68,
+    size: 0.17,
+    grow: 1.7,
+    opacity: 0.5,
+    duration: 2.7,
+    sway: 0.04,
+  });
+  group.add(wispA.group, wispB.group);
+
+  group.userData.tick = (dt, t) => {
+    wispA.update(dt, t);
+    wispB.update(dt, t);
+  };
+  return group;
+}
+
+/* -------------------------------------------------- 深夜桶装泡面 */
+
+export function buildNoodles() {
+  const group = new THREE.Group();
+  const rTop = 0.235;
+  const rBot = 0.17;
+  const H = 0.46;
+
+  const labelTex = tex(1024, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#f6f0e2';
+    ctx.fillRect(0, 0, w, h);
+    const design = (cx) => {
+      ctx.save();
+      ctx.translate(cx, 0);
+      // top red band
+      ctx.fillStyle = '#c8202e';
+      ctx.fillRect(-w * 0.25, 0, w * 0.5, h * 0.16);
+      ctx.fillStyle = '#ffe9a8';
+      ctx.font = 'bold 46px "PingFang SC", "Microsoft YaHei", "Arial Black", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('深夜泡面', 0, h * 0.085);
+      // lower red field
+      ctx.fillStyle = '#c8202e';
+      ctx.fillRect(-w * 0.25, h * 0.62, w * 0.5, h * 0.38);
+      // bowl
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, h * 0.6, w * 0.17, h * 0.16, 0, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#8a1d10';
+      ctx.beginPath();
+      ctx.ellipse(0, h * 0.6, w * 0.155, h * 0.12, 0, 0, TAU);
+      ctx.fill();
+      // noodle swirls
+      ctx.strokeStyle = '#ffd35a';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 4; k++) {
+        ctx.beginPath();
+        for (let i = 0; i <= 26; i++) {
+          const a = (i / 26) * TAU * 1.3 + k * 0.5;
+          const rr = (0.035 + 0.026 * k) * w * (0.6 + 0.4 * Math.sin(i * 0.9 + k));
+          const x = Math.cos(a) * rr;
+          const y = Math.sin(a) * rr * 0.42 + h * 0.6 - 8;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      // toppings
+      ctx.fillStyle = '#4aa64a';
+      for (const [dx, dy] of [[-24, -16], [16, 8], [30, -14], [-6, 10]]) {
+        ctx.beginPath();
+        ctx.arc(dx, h * 0.6 + dy, 5, 0, TAU);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#e8342a';
+      for (const [dx, dy] of [[-34, 6], [8, -20]]) {
+        ctx.beginPath();
+        ctx.arc(dx, h * 0.6 + dy, 6, 0, TAU);
+        ctx.fill();
+      }
+      // big title
+      ctx.fillStyle = '#c8202e';
+      ctx.font = '900 92px "PingFang SC", "Microsoft YaHei", "Arial Black", sans-serif';
+      ctx.fillText('红烧牛肉', 0, h * 0.34);
+      ctx.fillStyle = '#2b2b2b';
+      ctx.font = 'bold 34px "Arial Black", Arial, sans-serif';
+      ctx.fillText('MIDNIGHT NOODLES', 0, h * 0.48);
+      ctx.fillStyle = '#fff3d0';
+      ctx.font = 'bold 30px "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText('凌晨两点 · 大桶装', 0, h * 0.75);
+      ctx.font = 'bold 22px Arial, sans-serif';
+      ctx.fillStyle = '#ffd9a0';
+      ctx.fillText('BIG BUCKET · 120 g', 0, h * 0.86);
+      ctx.restore();
+    };
+    design(w * 0.25);
+    design(w * 0.75);
+  });
+  const cupMat = std({ map: labelTex, roughness: 0.62, metalness: 0.02, envMapIntensity: 0.5 });
+  group.add(mk(cyl(rTop, rBot, H, 48, true), cupMat, { y: -0.07 }));
+
+  // paper rim + inside wall
+  const paperWhite = std({ color: 0xf4efe3, roughness: 0.7, side: THREE.DoubleSide });
+  group.add(mk(torus(rTop - 0.002, 0.014, 8, 48), paperWhite, { y: 0.16, rx: Math.PI / 2 }));
+  const innerMat = std({ color: 0x4a3524, roughness: 0.8, side: THREE.DoubleSide });
+  group.add(mk(cyl(rTop - 0.012, rBot - 0.01, H - 0.04, 40, true), innerMat, { y: -0.075 }));
+  group.add(mk(new THREE.CircleGeometry(rBot - 0.006, 32), paperWhite, { y: -0.3, rx: Math.PI / 2 }));
+
+  // broth & noodles mound
+  const brothMat = std({ color: 0x8a4a1c, roughness: 0.25, metalness: 0.05, envMapIntensity: 0.9 });
+  group.add(mk(new THREE.CircleGeometry(rTop - 0.022, 40), brothMat, { y: 0.095, rx: -Math.PI / 2 }));
+
+  const noodleMat = std({ color: 0xf4c64e, roughness: 0.48, metalness: 0.02, envMapIntensity: 0.6, emissive: new THREE.Color(0x6a3c00), emissiveIntensity: 0.12 });
+  for (let k = 0; k < 6; k++) {
+    const pts = [];
+    for (let i = 0; i <= 30; i++) {
+      const a = (i / 30) * TAU;
+      const rr = 0.06 + 0.075 * Math.abs(Math.sin(i * 0.42 + k * 0.7)) + k * 0.012;
+      pts.push([Math.cos(a) * rr, 0.115 + 0.02 * Math.sin(a * 5 + k) + k * 0.006, Math.sin(a) * rr]);
+    }
+    group.add(mk(tube(pts, 0.013, { tubular: 60, radial: 6, closed: true }), noodleMat));
+  }
+  // toppings
+  const scallion = std({ color: 0x4fb04a, roughness: 0.6 });
+  const chili = std({ color: 0xd8302a, roughness: 0.5 });
+  const beef = std({ color: 0x6a3a20, roughness: 0.7 });
+  const rnd = seeded(9);
+  for (let i = 0; i < 10; i++) {
+    const a = rnd() * TAU;
+    const r = rnd() * 0.15;
+    group.add(mk(sph(0.014, 8, 6), scallion, { x: Math.cos(a) * r, y: 0.15 + rnd() * 0.01, z: Math.sin(a) * r, sy: 0.5, cast: false }));
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = rnd() * TAU;
+    const r = 0.05 + rnd() * 0.09;
+    group.add(mk(sph(0.018, 10, 8), chili, { x: Math.cos(a) * r, y: 0.158, z: Math.sin(a) * r, sy: 0.4, cast: false }));
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = rnd() * TAU;
+    const r = 0.04 + rnd() * 0.09;
+    group.add(mk(rbox(0.035, 0.02, 0.028, 0.008, 2), beef, { x: Math.cos(a) * r, y: 0.155, z: Math.sin(a) * r, ry: rnd() * 3, cast: false }));
+  }
+
+  // foil lid: partially peeled
+  const lidTex = tex(512, 512, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#dfe4ea');
+    g.addColorStop(0.5, '#f7f9fb');
+    g.addColorStop(1, '#c4cbd4');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#c8202e';
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 222, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = '#c8202e';
+    ctx.textAlign = 'center';
+    ctx.font = '900 78px "PingFang SC", "Microsoft YaHei", "Arial Black", sans-serif';
+    ctx.fillText('深夜泡面', w / 2, h / 2 - 6);
+    ctx.fillStyle = '#555';
+    ctx.font = 'bold 30px Arial, sans-serif';
+    ctx.fillText('PEEL HERE ▸ 掀开即食', w / 2, h / 2 + 54);
+  });
+  const foilTop = std({ map: lidTex, metalness: 0.85, roughness: 0.28, envMapIntensity: 1.3, side: THREE.DoubleSide });
+  // remaining flat portion (about 60% of the lid)
+  const flatGeo = new THREE.CircleGeometry(rTop - 0.004, 40, -0.6, TAU * 0.62);
+  const flat = mk(flatGeo, foilTop, { y: 0.166, rx: -Math.PI / 2 });
+  flat.rotation.z = 0;
+  group.add(flat);
+  // peeled flap curling up on the open side
+  {
+    const g = new THREE.PlaneGeometry(0.27, 0.36, 12, 12);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = (p.getX(i) + 0.135) / 0.27;
+      const v = Math.max(0, Math.min(1, (p.getY(i) + 0.18) / 0.36));
+      const curl = Math.pow(v, 1.8) * 0.13 * (1 - 0.25 * u);
+      p.setZ(i, curl + Math.sin(u * 3.2) * 0.02);
+      p.setY(i, p.getY(i) * (0.72 + 0.28 * u) - Math.sin(u * Math.PI) * 0.03);
+    }
+    g.computeVertexNormals();
+    const flap = mk(g, foilTop, { x: 0.115, y: 0.225, z: -0.02, rx: -0.78, ry: 0.35, rz: -0.42 });
+    group.add(flap);
+  }
+
+  // plastic fork
+  {
+    const forkMat = std({ color: 0xf6f4ee, roughness: 0.36, metalness: 0, envMapIntensity: 0.7 });
+    const fork = new THREE.Group();
+    fork.add(mk(rbox(0.032, 0.34, 0.012, 0.005, 2), forkMat));
+    fork.add(mk(rbox(0.062, 0.05, 0.012, 0.006, 2), forkMat, { y: 0.185 }));
+    for (let i = 0; i < 4; i++) {
+      fork.add(mk(rbox(0.011, 0.075, 0.01, 0.004, 2), forkMat, { x: -0.022 + i * 0.0147, y: 0.24 }));
+    }
+    fork.position.set(0.17, 0.235, 0.07);
+    fork.rotation.set(0.18, 0.2, -0.62);
+    group.add(fork);
+  }
+
+  // steam
+  const steam = createSteam({
+    count: 9,
+    color: '#fff8ee',
+    x: -0.03,
+    y: 0.19,
+    z: 0.0,
+    spread: 0.15,
+    rise: 0.58,
+    size: 0.22,
+    grow: 1.6,
+    opacity: 0.34,
+    duration: 2.5,
+    sway: 0.06,
+  });
+  group.add(steam.group);
+
+  group.userData.tick = (dt, t) => steam.update(dt, t);
+  return group;
+}
+
+/* -------------------------------------------------- 打死结的数据线 */
+
+function makeTypeC(whiteMat, metalMat) {
+  const g = new THREE.Group(); // plug points along +Y
+  g.add(mk(cyl(0.034, 0.034, 0.06, 16), whiteMat, { y: -0.06 })); // strain relief
+  g.add(mk(torus(0.034, 0.007, 6, 16), whiteMat, { y: -0.045, rx: Math.PI / 2 }));
+  g.add(mk(torus(0.033, 0.006, 6, 16), whiteMat, { y: -0.07, rx: Math.PI / 2 }));
+  g.add(mk(rbox(0.062, 0.07, 0.03, 0.013, 3), metalMat, { y: 0.005 }));
+  g.add(mk(rbox(0.052, 0.036, 0.024, 0.011, 3), metalMat, { y: 0.052 }));
+  g.add(mk(rbox(0.03, 0.008, 0.026, 0.003, 1), std({ color: 0x30343a, roughness: 0.5 }), { y: 0.058 }));
+  return g;
+}
+
+export function buildCable() {
+  const group = new THREE.Group();
+  const cableMat = phys({
+    color: 0xb9c2cf,
+    metalness: 0,
+    roughness: 0.52,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.45,
+    envMapIntensity: 0.55,
+  });
+  const metalMat = std({ color: 0xc3c9d1, metalness: 1, roughness: 0.28, envMapIntensity: 1.1 });
+
+  // tangled trefoil knot, drawn in the XY plane facing the viewer
+  const pts = [];
+  const N = 84;
+  const S = 0.083;
+  for (let i = 0; i < N; i++) {
+    const u = (i / N) * TAU;
+    const wob = 1 + 0.12 * Math.sin(3 * u + 0.6);
+    pts.push([
+      (Math.sin(u) + 2 * Math.sin(2 * u)) * S * wob,
+      (Math.cos(u) - 2 * Math.cos(2 * u)) * S * wob * 0.92 + 0.03,
+      (Math.sin(3 * u) * 1.15 + 0.35 * Math.sin(5 * u + 1.2)) * S + 0.04,
+    ]);
+  }
+  const curve = new THREE.CatmullRomCurve3(
+    pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
+    true,
+    'catmullrom',
+    0.6,
+  );
+  const knot = mk(new THREE.TubeGeometry(curve, 260, 0.024, 10, true), cableMat);
+  group.add(knot);
+
+  // a second pass looping around to look even more hopeless
+  const pts2 = [];
+  const N2 = 40;
+  for (let i = 0; i < N2; i++) {
+    const u = (i / N2) * TAU;
+    pts2.push([
+      (Math.cos(u) * 0.19 + 0.05 * Math.sin(2 * u)) * 1.06,
+      (Math.sin(u) * 0.15 - 0.02) * 0.92 - 0.03,
+      -0.09 + 0.1 * Math.sin(u * 2 + 0.4),
+    ]);
+  }
+  const curve2 = new THREE.CatmullRomCurve3(
+    pts2.map((p) => new THREE.Vector3(p[0], p[1], p[2])),
+    true,
+    'catmullrom',
+    0.55,
+  );
+  group.add(mk(new THREE.TubeGeometry(curve2, 120, 0.024, 10, true), cableMat));
+
+  // two tails with USB-C plugs
+  const tail = (from, mid, end) => {
+    const tg = mk(
+      tube([from, mid, end], 0.024, { tubular: 28, radial: 10 }),
+      cableMat,
+    );
+    group.add(tg);
+    const dir = new THREE.Vector3(end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]).normalize();
+    const plug = makeTypeC(cableMat, metalMat);
+    plug.position.set(end[0], end[1], end[2]);
+    plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    group.add(plug);
+  };
+  tail([0.2, 0.22, 0.07], [0.33, 0.29, 0.12], [0.4, 0.3, 0.1]);
+  tail([-0.21, -0.18, -0.02], [-0.34, -0.27, 0.02], [-0.4, -0.3, 0.08]);
+
+  group.rotation.x = -0.1;
+  group.position.y = 0.02;
+  return group;
+}
+
+/* -------------------------------------------------- 单只荧光绿洞洞鞋 */
+
+export function buildClog() {
+  const group = new THREE.Group();
+  const neon = phys({
+    color: 0x9dff2b,
+    metalness: 0.02,
+    roughness: 0.34,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.18,
+    emissive: new THREE.Color(0x2f7a00),
+    emissiveIntensity: 0.18,
+    envMapIntensity: 0.9,
+    side: THREE.DoubleSide,
+  });
+
+  // sole: foot-shaped extrusion
+  const shape = new THREE.Shape();
+  const M = 48;
+  for (let i = 0; i <= M; i++) {
+    const a = (i / M) * TAU;
+    const w = 0.13 + 0.055 * Math.pow(Math.max(0, Math.cos(a)), 0.75);
+    const x = 0.37 * Math.cos(a);
+    const y = w * Math.sin(a);
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const soleGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.06,
+    bevelEnabled: true,
+    bevelThickness: 0.022,
+    bevelSize: 0.02,
+    bevelSegments: 3,
+    curveSegments: 8,
+  });
+  soleGeo.rotateX(-Math.PI / 2);
+  // after rotateX(-90°): shape y → world -z, extrusion z → world +y
+  const sole = mk(soleGeo, neon, { y: -0.3 });
+  group.add(sole);
+
+  // darker tread strip under sole
+  const treadMat = std({ color: 0x5fae18, roughness: 0.6 });
+  group.add(mk(rbox(0.56, 0.022, 0.2, 0.03, 3), treadMat, { y: -0.3, x: 0.02, cast: false }));
+
+  // upper dome (toe box), heel left open like a real clog
+  const domeGeo = new THREE.SphereGeometry(1, 44, 26, 0, TAU, 0, Math.PI / 2);
+  const dome = mk(domeGeo, neon, { x: 0.085, y: -0.2, z: 0, sx: 0.3, sy: 0.245, sz: 0.155 });
+  group.add(dome);
+  // inner dark lining so holes read as depth
+  const lining = mk(domeGeo, std({ color: 0x2f6a08, roughness: 0.85, side: THREE.BackSide }), {
+    x: 0.085,
+    y: -0.205,
+    z: 0,
+    sx: 0.283,
+    sy: 0.23,
+    sz: 0.14,
+  });
+  lining.castShadow = false;
+  group.add(lining);
+
+  // ventilation holes
+  const holeMat = std({ color: 0x0c2a05, roughness: 0.8 });
+  const holeGeo = cyl(0.018, 0.018, 0.008, 14);
+  const domeC = new THREE.Vector3(0.085, -0.2, 0);
+  const domeS = new THREE.Vector3(0.3, 0.245, 0.155);
+  const addHole = (phi, theta, r = 0.0185) => {
+    const dir = new THREE.Vector3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
+    const p = new THREE.Vector3(dir.x * domeS.x, dir.y * domeS.y, dir.z * domeS.z).add(domeC);
+    const n = new THREE.Vector3(dir.x / domeS.x, dir.y / domeS.y, dir.z / domeS.z).normalize();
+    const h = mk(holeGeo, holeMat, { cast: false });
+    h.scale.set(r / 0.018, 1, r / 0.018);
+    h.position.copy(p).addScaledVector(n, -0.002);
+    h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+    group.add(h);
+    return { p, n };
+  };
+  // two rows across the top
+  for (let i = 0; i < 5; i++) {
+    addHole(0.42, -1.15 + i * 0.52 + 0.1);
+  }
+  for (let i = 0; i < 6; i++) {
+    addHole(0.82, -1.5 + i * 0.6);
+  }
+  // side vents
+  addHole(1.12, 0.35);
+  addHole(1.12, 1.15);
+  addHole(1.12, Math.PI - 0.35);
+  addHole(1.12, Math.PI - 1.15);
+
+  // heel strap with rivets
+  const strap = new THREE.Group();
+  strap.position.set(-0.24, -0.075, 0);
+  strap.rotation.y = -Math.PI / 2;
+  strap.rotation.z = 0.1;
+  strap.add(mk(torus(0.158, 0.022, 10, 32, Math.PI), neon, { rz: 0 }));
+  group.add(strap);
+  for (const sz of [-1, 1]) {
+    group.add(mk(cyl(0.026, 0.026, 0.02, 16), std({ color: 0x74c918, roughness: 0.4 }), { x: -0.235, y: -0.07, z: sz * 0.152, rx: Math.PI / 2 }));
+  }
+
+  // mini charm on top
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 === 0 ? 1 : 0.46;
+    const a = Math.PI / 2 + (i * Math.PI) / 5;
+    const x = Math.cos(a) * rr * 0.05;
+    const y = Math.sin(a) * rr * 0.05;
+    if (i === 0) starShape.moveTo(x, y);
+    else starShape.lineTo(x, y);
+  }
+  starShape.closePath();
+  const charmMat = std({ color: 0xffc93a, roughness: 0.35, metalness: 0.4, emissive: new THREE.Color(0x7a4c00), emissiveIntensity: 0.3 });
+  const { p, n } = (() => {
+    const phi = 0.66;
+    const theta = 0.95;
+    const dir = new THREE.Vector3(Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta));
+    return {
+      p: new THREE.Vector3(dir.x * domeS.x, dir.y * domeS.y, dir.z * domeS.z).add(domeC),
+      n: new THREE.Vector3(dir.x / domeS.x, dir.y / domeS.y, dir.z / domeS.z).normalize(),
+    };
+  })();
+  const charm = mk(new THREE.ExtrudeGeometry(starShape, { depth: 0.014, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1 }), charmMat, {});
+  charm.position.copy(p).addScaledVector(n, 0.01);
+  charm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+  charm.rotateZ(0.3);
+  group.add(charm);
+
+  // nose ridge / toe bumper
+  group.add(mk(rbox(0.06, 0.03, 0.19, 0.014, 2), neon, { x: 0.355, y: -0.235, z: 0 }));
+
+  group.rotation.x = 0.05;
+  group.position.y = 0.03;
+
+  group.userData.tick = (dt, t) => {
+    neon.emissiveIntensity = 0.16 + 0.08 * Math.sin(t * 2.4);
+  };
+  return group;
+}
+
+/* -------------------------------------------------- 快见底的抽纸盒 */
+
+export function buildTissue() {
+  const group = new THREE.Group();
+  const boxTex = tex(512, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#bcd6f8');
+    g.addColorStop(1, '#8fb7ec');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    const rnd = seeded(31);
+    const flake = (cx, cy, r, col) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2, r * 0.22);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -r);
+        ctx.moveTo(0, -r * 0.55);
+        ctx.lineTo(r * 0.32, -r * 0.8);
+        ctx.moveTo(0, -r * 0.55);
+        ctx.lineTo(-r * 0.32, -r * 0.8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    for (let i = 0; i < 14; i++) flake(rnd() * w, 26 + rnd() * (h - 52), 12 + rnd() * 15, i % 3 === 0 ? '#ffffff' : '#3f74bd');
+    ctx.fillStyle = '#e0455a';
+    ctx.fillRect(0, h - 34, w, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SNOW SOFT · 4-PLY · 120 PULLS', w / 2, h - 11);
+  });
+  const boxMat = std({ map: boxTex, roughness: 0.78, metalness: 0, envMapIntensity: 0.45 });
+  const box = mk(rbox(0.64, 0.2, 0.3, 0.035, 4), boxMat, { y: -0.08 });
+  group.add(box);
+
+  // oval opening + plastic rim on top
+  const opening = mk(new THREE.CircleGeometry(0.12, 32), std({ color: 0x1c2a3a, roughness: 0.9 }), {
+    y: 0.021,
+    rx: -Math.PI / 2,
+    sz: 0.4,
+    cast: false,
+  });
+  group.add(opening);
+  const rim = mk(torus(0.12, 0.011, 8, 40), std({ color: 0xf5f8fc, roughness: 0.45, metalness: 0.05 }), {
+    y: 0.023,
+    rx: Math.PI / 2,
+    sz: 0.4,
+  });
+  group.add(rim);
+
+  // last lonely tissue corner
+  const g = new THREE.PlaneGeometry(0.17, 0.165, 10, 12);
+  g.translate(0, 0.0825, 0); // pivot at base
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i) / 0.17 + 0.5;
+    const v = p.getY(i) / 0.165;
+    const widthK = 0.34 + 0.8 * v;
+    const x = (u - 0.5) * 0.17 * widthK + v * v * 0.035;
+    const z = Math.sin(v * 2.5) * 0.055 + Math.pow(u - 0.5, 2) * 0.09 * v - v * 0.02;
+    p.setXYZ(i, x, p.getY(i), z);
+  }
+  g.computeVertexNormals();
+  const tissueMat = std({ color: 0xfcfcfd, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.35 });
+  const tissue = mk(g, tissueMat, { x: 0.02, y: 0.012, z: 0.0, ry: 0.3, rz: -0.1 });
+  group.add(tissue);
+
+  // a crumpled tissue ball — evidence of the empty box
+  const crumple = mk(new THREE.IcosahedronGeometry(0.05, 1), tissueMat, { x: 0.25, y: 0.055, z: 0.11, sx: 1.15, sy: 0.8, sz: 1, ry: 0.6 });
+  group.add(crumple);
+
+  group.rotation.x = 0.06;
+  group.userData.tick = (dt, t) => {
+    tissue.rotation.z = -0.1 + Math.sin(t * 2.15) * 0.075;
+    tissue.rotation.x = Math.sin(t * 1.6 + 0.7) * 0.06;
+  };
+  return group;
+}
+
+/* -------------------------------------------------- 只剩 2 厘米的铅笔 */
+
+export function buildPencil() {
+  const group = new THREE.Group();
+  const inner = new THREE.Group();
+  group.add(inner);
+
+  const labelTex = tex(768, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#ffc21a';
+    ctx.fillRect(0, 0, w, h);
+    const face = w / 6;
+    for (let f = 0; f < 6; f++) {
+      if (f % 2 === 1) {
+        ctx.fillStyle = 'rgba(140,80,0,0.16)';
+        ctx.fillRect(f * face, 0, face, h);
+      }
+      ctx.fillStyle = '#2a241c';
+      ctx.fillRect(f * face - 3, 0, 6, h);
+    }
+    ctx.fillStyle = '#2a241c';
+    ctx.font = 'italic 900 62px "Arial Black", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.save();
+    ctx.translate(face * 1.5, h / 2);
+    ctx.fillText('No. 2', 0, -26);
+    ctx.font = 'bold 34px Arial, sans-serif';
+    ctx.fillText('HB', 0, 34);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(face * 4.5, h / 2);
+    ctx.fillText('No. 2', 0, -26);
+    ctx.font = 'bold 34px Arial, sans-serif';
+    ctx.fillText('HB', 0, 34);
+    ctx.restore();
+  });
+  labelTex.wrapS = THREE.RepeatWrapping;
+  const bodyMat = std({ map: labelTex, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.8 });
+  const BODY = 0.32;
+  const body = mk(cyl(0.06, 0.06, BODY, 6), bodyMat, { y: -0.06 });
+  inner.add(body);
+
+  // sharpened wood cone + graphite tip
+  const woodMat = std({ color: 0xe7c188, roughness: 0.78, metalness: 0, envMapIntensity: 0.4 });
+  inner.add(mk(new THREE.CylinderGeometry(0.06, 0.019, 0.09, 12, 1, true), woodMat, { y: -0.06 + BODY / 2 + 0.045 }));
+  // paint collar
+  inner.add(mk(new THREE.CylinderGeometry(0.0605, 0.057, 0.012, 6, 1, true), bodyMat, { y: -0.06 + BODY / 2 + 0.004 }));
+  const leadMat = std({ color: 0x2b2c31, roughness: 0.35, metalness: 0.5, envMapIntensity: 1.0 });
+  inner.add(mk(new THREE.CylinderGeometry(0.0195, 0.004, 0.05, 12), leadMat, { y: -0.06 + BODY / 2 + 0.09 + 0.023 }));
+
+  // ferrule
+  const ferruleMat = std({ color: 0xc9a13c, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });
+  const fY = -0.06 - BODY / 2;
+  inner.add(mk(cyl(0.063, 0.063, 0.05, 24), ferruleMat, { y: fY - 0.025 }));
+  inner.add(mk(torus(0.064, 0.006, 6, 28), ferruleMat, { y: fY - 0.01, rx: Math.PI / 2, cast: false }));
+  inner.add(mk(torus(0.064, 0.006, 6, 28), ferruleMat, { y: fY - 0.04, rx: Math.PI / 2, cast: false }));
+
+  // worn pink eraser
+  const eraserMat = std({ color: 0xf08a9d, roughness: 0.86, metalness: 0, envMapIntensity: 0.35 });
+  const eraser = mk(
+    lathe(
+      [
+        [0.056, 0.0],
+        [0.056, -0.04],
+        [0.05, -0.058],
+        [0.03, -0.066],
+        [0.0, -0.068],
+      ],
+      24,
+    ),
+    eraserMat,
+    { y: fY - 0.05 },
+  );
+  eraser.rotation.x = 0.13;
+  inner.add(eraser);
+
+  inner.position.y = -0.03;
+  inner.rotation.z = 1.02;
+
+  // pencil shavings
+  const shavingMat = std({ color: 0xf0d3a2, roughness: 0.8, side: THREE.DoubleSide, envMapIntensity: 0.4 });
+  const sh1 = mk(new THREE.CylinderGeometry(0.05, 0.045, 0.075, 18, 1, true, 0, 3.3), shavingMat, { x: -0.26, y: -0.25, z: 0.08, rx: 1.2, rz: 0.4 });
+  const sh2 = mk(new THREE.CylinderGeometry(0.042, 0.038, 0.06, 18, 1, true, 0.5, 2.8), shavingMat, { x: -0.14, y: -0.28, z: 0.12, rx: 1.4, rz: -0.5, ry: 0.8 });
+  group.add(sh1, sh2);
+  // paint curl edge on shaving
+  group.add(mk(new THREE.TorusGeometry(0.05, 0.007, 5, 18, 0.9), std({ color: 0xffc21a, roughness: 0.5 }), { x: -0.3, y: -0.225, z: 0.1, rx: 1.2, rz: 0.2 }));
+
+  group.position.y = 0.015;
+  return group;
+}

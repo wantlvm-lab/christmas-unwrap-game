@@ -603,7 +603,26 @@ export class GameAudio {
 
   chime(rarity = 1) {
     if (!this.ctx) return;
-    if (rarity >= 3) {
+    if (rarity >= 5) {
+      // HIDDEN — epic multi-stage reveal: rising run, wide chord, high bells
+      const run = [60, 64, 67, 72, 76, 79, 84, 88, 91, 96];
+      run.forEach((m, i) => this._bell(i * 0.06, midiToFreq(m), 0.1, 2.3));
+      [48, 60, 64, 67, 72, 76].forEach((m) =>
+        this._tone({ when: 0.5, freq: midiToFreq(m), duration: 2.4, gain: 0.055, type: 'triangle', attack: 0.04 }),
+      );
+      [84, 88, 91, 96, 100].forEach((m, i) => this._bell(0.72 + i * 0.07, midiToFreq(m), 0.09, 2.4));
+      this._tone({ when: 0.02, freq: midiToFreq(36), duration: 2.2, gain: 0.09, type: 'sine', attack: 0.03 });
+      this.sparkle(16, 0.3);
+    } else if (rarity >= 4) {
+      // SSR — grand brass-bell fanfare
+      const notes = [67, 72, 76, 79, 84, 88, 91, 96];
+      notes.forEach((m, i) => this._bell(i * 0.065, midiToFreq(m), 0.1, 2.2));
+      [36, 48, 55, 64].forEach((m) =>
+        this._tone({ when: 0.08, freq: midiToFreq(m), duration: 2.0, gain: 0.07, type: 'triangle', attack: 0.03 }),
+      );
+      [72, 76, 79, 84].forEach((m) => this._bell(0.56, midiToFreq(m), 0.075, 2.5));
+      this.sparkle(12, 0.28);
+    } else if (rarity >= 3) {
       const notes = [72, 76, 79, 83, 86, 91];
       notes.forEach((m, i) => this._bell(i * 0.075, midiToFreq(m), 0.11, 2.0));
       this._tone({ when: 0.05, freq: midiToFreq(48), duration: 1.8, gain: 0.07, type: 'sine', attack: 0.06 });
@@ -611,12 +630,100 @@ export class GameAudio {
     } else if (rarity === 2) {
       const notes = [76, 79, 83, 86];
       notes.forEach((m, i) => this._bell(i * 0.085, midiToFreq(m), 0.115, 1.7));
+      this._tone({ when: 0.02, freq: midiToFreq(55), duration: 1.0, gain: 0.04, type: 'sine', attack: 0.04 });
       this.sparkle(5, 0.26);
     } else {
-      const notes = [76, 79, 84];
-      notes.forEach((m, i) => this._bell(i * 0.09, midiToFreq(m), 0.12, 1.5));
-      this.sparkle(3, 0.24);
+      // N — modest two-note "pa-ding"
+      const notes = [79, 84];
+      notes.forEach((m, i) => this._bell(i * 0.1, midiToFreq(m), 0.1, 1.25));
+      this.sparkle(2, 0.22);
     }
+  }
+
+  /** Camera shutter click for the Leica rangefinder reveal. */
+  shutter(when = 0) {
+    if (!this.ctx) return;
+    // curtain "clack-clack": two tight metallic clicks + tiny motor whir
+    this._noiseBurst({ when, duration: 0.035, type: 'bandpass', f0: 3200, f1: 2200, q: 2.2, gain: 0.22, attack: 0.001 });
+    this._noiseBurst({ when: when + 0.055, duration: 0.045, type: 'bandpass', f0: 1800, f1: 900, q: 1.8, gain: 0.2, attack: 0.001 });
+    this._noiseBurst({ when: when + 0.012, duration: 0.11, type: 'highpass', f0: 5200, q: 0.6, gain: 0.045, attack: 0.004 });
+    this._tone({ when, freq: 2100, freqEnd: 1500, duration: 0.03, gain: 0.07, type: 'square', attack: 0.001 });
+    this._tone({ when: when + 0.055, freq: 1300, freqEnd: 760, duration: 0.04, gain: 0.07, type: 'square', attack: 0.001 });
+    this._tone({ when: when + 0.1, freq: 420, freqEnd: 300, duration: 0.08, gain: 0.05, type: 'triangle', attack: 0.003 });
+  }
+
+  /** Grand "jackpot" fanfare for the hidden 24K golden prank gift — then it deflates. */
+  trollFanfare() {
+    if (!this.ctx) return;
+    const brassNote = (m, when, dur, gain = 0.085, type = 'sawtooth') => {
+      const ctx = this.ctx;
+      const t = ctx.currentTime + when;
+      const f = midiToFreq(m);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 1.1;
+      lp.frequency.setValueAtTime(900, t);
+      lp.frequency.linearRampToValueAtTime(3600, t + 0.06);
+      lp.frequency.exponentialRampToValueAtTime(1400, t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(gain, t + 0.03);
+      g.gain.setValueAtTime(gain, t + Math.max(0.03, dur - 0.09));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      lp.connect(g);
+      g.connect(this.sfxGain);
+      for (const [mult, det] of [
+        [1, -6],
+        [1, 7],
+        [0.5, 0],
+      ]) {
+        const osc = ctx.createOscillator();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f * mult, t);
+        osc.detune.value = det;
+        osc.connect(lp);
+        osc.start(t);
+        osc.stop(t + dur + 0.05);
+      }
+    };
+    // Majestic rising fanfare (0 → ~1.05s)
+    brassNote(60, 0.0, 0.16, 0.07);
+    brassNote(64, 0.13, 0.16, 0.075);
+    brassNote(67, 0.26, 0.16, 0.08);
+    brassNote(72, 0.39, 0.5, 0.095);
+    [60, 64, 67, 72].forEach((m) => brassNote(m, 0.62, 0.46, 0.06));
+    [79, 84, 88].forEach((m, i) => this._bell(0.62 + i * 0.055, midiToFreq(m), 0.085, 1.8));
+    [36, 48].forEach((m) => this._tone({ when: 0.5, freq: midiToFreq(m), duration: 0.9, gain: 0.1, type: 'sine', attack: 0.01 }));
+    this._noiseBurst({ when: 0.6, duration: 0.5, type: 'highpass', f0: 6200, q: 0.5, gain: 0.05, attack: 0.02 });
+    // Deflating "wah-wah-waaah" as the golden prank rises (~1.25s)
+    const wah = (m, when, dur) => {
+      const ctx = this.ctx;
+      const t = ctx.currentTime + when;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(midiToFreq(m), t);
+      osc.frequency.linearRampToValueAtTime(midiToFreq(m) * (dur > 0.4 ? 0.38 : 0.94), t + dur);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'lowpass';
+      bp.Q.value = 4;
+      bp.frequency.setValueAtTime(1500, t);
+      bp.frequency.linearRampToValueAtTime(520, t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.075, t + 0.025);
+      g.gain.setValueAtTime(0.075, t + Math.max(0.03, dur * 0.6));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    };
+    wah(63, 1.22, 0.22);
+    wah(62, 1.46, 0.22);
+    wah(61, 1.7, 0.2);
+    wah(60, 1.92, 0.55);
+    this._tone({ when: 1.92, freq: 196, freqEnd: 62, duration: 0.6, gain: 0.07, type: 'triangle', attack: 0.02 });
   }
 
   sparkle(count = 5, when = 0.05) {
